@@ -6,7 +6,7 @@ Thank you for your interest in contributing. OpenTrail aims to make open-source 
 
 1. Read the [README](README.md) to understand the project and its current status.
 2. Review the [backend architecture](docs/architecture/backend.md) before proposing backend changes.
-3. Check [open issues](https://github.com/malcommathela/OpenTrail/issues) for existing work. Comment on an issue before starting a substantial change so effort is not duplicated.
+3. Check [open issues](https://github.com/QuiteBits/OpenTrail/issues) for existing work. Comment on an issue before starting a substantial change so effort is not duplicated.
 4. For a significant feature or architectural change, open an issue first and explain the problem, proposed approach, and alternatives.
 
 The project is currently in its planning and initial implementation stage. The repository may not yet contain a runnable application. Do not assume development commands exist until the relevant application bootstrap work is merged.

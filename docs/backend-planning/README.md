@@ -12,8 +12,8 @@ Suggested implementation order:
 5. GitHub ingestion
 6. Project discovery API
 7. Preferences + bookmarks
-8. pg-boss workers (can be developed alongside ingestion once the queue proof is complete)
-9. Deterministic recommendations
+8. Deterministic recommendations
+9. pg-boss workers (can be developed alongside ingestion once the queue proof is complete)
 10. CI quality gates throughout; deployment after the application path is integrated
 
 The issue descriptions are intentionally scoped to the agreed MVP. The architecture document marks pg-boss transaction integration and current free-tier quotas as validation items rather than assuming they are guaranteed.

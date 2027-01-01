@@ -24,13 +24,13 @@ OpenTrail is in its early development stage. The initial backend architecture an
 
 Contributions are welcome across documentation, design, testing, research, and implementation.
 
-Before starting a substantial change, check the [open issues](https://github.com/malcommathela/OpenTrail/issues) and discuss the scope to avoid duplicated work. Read [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and pull request expectations.
+Before starting a substantial change, check the [open issues](https://github.com/QuiteBits/OpenTrail/issues) and discuss the scope to avoid duplicated work. Read [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and pull request expectations.
 
-Please use the issue templates for [bug reports](https://github.com/malcommathela/OpenTrail/issues/new?template=bug_report.yml) and [feature requests](https://github.com/malcommathela/OpenTrail/issues/new?template=feature_request.yml). Do not report security vulnerabilities in public issues; follow [SECURITY.md](SECURITY.md).
+Please use the issue templates for [bug reports](https://github.com/QuiteBits/OpenTrail/issues/new?template=bug_report.yml) and [feature requests](https://github.com/QuiteBits/OpenTrail/issues/new?template=feature_request.yml). Do not report security vulnerabilities in public issues; follow [SECURITY.md](SECURITY.md).
 
 ## Roadmap
 
-The current backend work is tracked in [GitHub Issues](https://github.com/malcommathela/OpenTrail/issues). The planned sequence covers:
+The current backend work is tracked in [GitHub Issues](https://github.com/QuiteBits/OpenTrail/issues). The planned sequence covers:
 
 1. Architecture review and backend bootstrap.
 2. PostgreSQL schema and persistence.

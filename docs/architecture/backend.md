@@ -111,6 +111,8 @@ For Neon, use an appropriate pooled connection for normal application queries an
 
 ## 8. Initial API surface
 
+This is the planned MVP surface. Apart from `GET /health` (added by the backend bootstrap), these endpoints are not implemented yet and must not be described as available until their respective issues land.
+
 - `GET /health`
 - `GET /api/v1/users/me`
 - OAuth start/callback and `POST /api/v1/auth/logout`
