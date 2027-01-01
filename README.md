@@ -43,7 +43,34 @@ The sequence may change as implementation uncovers technical constraints. The ar
 
 ## Development setup
 
-A complete local setup guide will be added with the application bootstrap. Until then, follow the setup and validation instructions in the specific issue or pull request you are working on. Do not assume that application scripts or services are available yet.
+The backend lives in [`server/`](server/) (Node.js 20+, TypeScript, Express 5). No database or other service is required yet.
+
+```bash
+cd server
+npm install
+cp .env.example .env   # safe placeholder values; edit locally as needed
+npm run dev            # development server with reload (tsx watch)
+```
+
+Available scripts (run from `server/`):
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Start the API in development mode with auto-reload |
+| `npm run build` | Compile TypeScript to `dist/` |
+| `npm start` | Run the compiled production build |
+| `npm run typecheck` | Strict TypeScript check (sources and tests) |
+| `npm test` | Run the test suite (Vitest + Supertest) |
+
+Configuration is validated at startup with Zod; invalid values fail fast with a message naming the offending variable. See [`server/.env.example`](server/.env.example) for the variables.
+
+`GET /health` returns `200` with a stable body:
+
+```json
+{"status":"ok"}
+```
+
+Unknown routes return `404` and errors return JSON shaped as `{"error":{"code":"...","message":"...","requestId":"..."}}`. Responses never include stack traces, and request logs never include credentials, cookies, authorization headers, or query strings. Importing the Express app (`createApp` in `server/src/app.ts`) does not open a port; process startup lives in `server/src/server.ts`, which also handles graceful shutdown on `SIGTERM`/`SIGINT`.
 
 ## License
 

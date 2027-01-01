@@ -9,7 +9,7 @@ Thank you for your interest in contributing. OpenTrail aims to make open-source 
 3. Check [open issues](https://github.com/QuiteBits/OpenTrail/issues) for existing work. Comment on an issue before starting a substantial change so effort is not duplicated.
 4. For a significant feature or architectural change, open an issue first and explain the problem, proposed approach, and alternatives.
 
-The project is currently in its planning and initial implementation stage. The repository may not yet contain a runnable application. Do not assume development commands exist until the relevant application bootstrap work is merged.
+The project is currently in its planning and initial implementation stage. The backend bootstrap (`server/`) provides the development, type-check, test, build, and production-start commands documented in the [README development setup](README.md#development-setup); other components may not exist yet, so check the relevant issue before assuming a command or service is available.
 
 ## Ways to contribute
 
