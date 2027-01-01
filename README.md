@@ -43,7 +43,7 @@ The sequence may change as implementation uncovers technical constraints. The ar
 
 ## Development setup
 
-The backend lives in [`server/`](server/) (Node.js 20+, TypeScript, Express 5). The API starts and `GET /health` responds without any database connection; PostgreSQL (via Prisma) is only contacted when database-backed features use it (see [Database](#database)).
+The backend lives in [`server/`](server/) (Node.js `^22.12.0 || ^24.0.0 || >=26.0.0`, TypeScript, Express 5). The API starts and `GET /health` responds without any database connection; PostgreSQL (via Prisma) is only contacted when database-backed features use it (see [Database](#database)).
 
 ```bash
 cd server
@@ -87,11 +87,16 @@ npm run db:deploy   # apply committed migrations to a clean database
 npm run db:status
 ```
 
-Database integration tests run against an isolated test database when `TEST_DATABASE_URL` is set, and are reported as skipped otherwise:
+Database integration tests run against an isolated test database when `TEST_DATABASE_URL` is set, and are reported as skipped otherwise. The test database is separate from the application database: create it and apply the migrations to it first (with a local PostgreSQL, for example):
 
 ```bash
-TEST_DATABASE_URL=postgresql://postgres:password@127.0.0.1:5432/opentrail_test npm test
+docker run -d --name opentrail-test-db -e POSTGRES_DB=opentrail_test -p 5432:5432 postgres:16-alpine
+createdb -h 127.0.0.1 -U postgres opentrail_test   # only if your PostgreSQL does not create it via POSTGRES_DB
+DATABASE_URL=postgresql://postgres@127.0.0.1:5432/opentrail_test DIRECT_URL=postgresql://postgres@127.0.0.1:5432/opentrail_test npm run db:deploy
+TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/opentrail_test npm test
 ```
+
+Include credentials in the URLs exactly as your local PostgreSQL requires them; the test setup truncates only the tables it migrated into that database.
 
 Prisma is pinned to the 6.x line for this foundation. Upgrading to the current major is a separate, deliberate change; note the Prisma CLI's own transitive advisories do not affect the runtime client.
 

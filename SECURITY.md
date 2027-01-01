@@ -8,7 +8,7 @@ OpenTrail is currently in its early development stage. Security fixes are made a
 
 Please do not disclose suspected vulnerabilities in a public issue or pull request.
 
-Use GitHub's **Report a vulnerability** option on the repository's Security tab if private vulnerability reporting is enabled. If it is not available, contact the repository maintainer privately through GitHub before sharing technical details publicly.
+Use GitHub's **Report a vulnerability** option on the repository's Security tab, or the direct private reporting form at https://github.com/QuiteBits/OpenTrail/security/advisories/new, if private vulnerability reporting is enabled. If it is not available, open a minimal public issue containing only the words "security report — please contact me privately" (no technical details, affected code, or reproduction steps), and a maintainer will arrange a private channel with you. Do not share technical details publicly before that channel exists.
 
 Include, where possible:
 

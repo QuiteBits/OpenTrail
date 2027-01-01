@@ -43,13 +43,52 @@ export function createNotFoundHandler() {
   };
 }
 
-function isBodyParseError(err: unknown): boolean {
-  return (
-    err instanceof SyntaxError &&
-    "body" in err &&
-    "status" in err &&
-    (err as { status?: unknown }).status === 400
-  );
+const bodyParserErrorResponses: Record<
+  number,
+  { code: string; message: string }
+> = {
+  400: { code: "invalid_json", message: "Request body is not valid JSON" },
+  413: { code: "payload_too_large", message: "Request body is too large" },
+  415: {
+    code: "unsupported_media_type",
+    message: "Unsupported media type, charset, or content encoding",
+  },
+};
+
+function getBodyParserError(
+  err: unknown,
+): { status: number; code: string; message: string } | undefined {
+  if (err instanceof SyntaxError && "body" in err) {
+    return { status: 400, ...bodyParserErrorResponses[400]! };
+  }
+  if (err === null || typeof err !== "object") {
+    return undefined;
+  }
+  const candidate = err as { status?: unknown; statusCode?: unknown; type?: unknown };
+  const status =
+    typeof candidate.status === "number"
+      ? candidate.status
+      : typeof candidate.statusCode === "number"
+        ? candidate.statusCode
+        : undefined;
+  if (
+    status === undefined ||
+    status < 400 ||
+    status > 499 ||
+    typeof candidate.type !== "string" ||
+    !(
+      candidate.type.startsWith("entity.") ||
+      candidate.type.startsWith("encoding.") ||
+      candidate.type.startsWith("charset.")
+    )
+  ) {
+    return undefined;
+  }
+  const mapped = bodyParserErrorResponses[status] ?? {
+    code: "request_error",
+    message: "Request could not be processed",
+  };
+  return { status, ...mapped };
 }
 
 export function createErrorHandler(logger: Logger) {
@@ -59,10 +98,21 @@ export function createErrorHandler(logger: Logger) {
       return;
     }
     const requestId = getRequestId(req);
-    if (isBodyParseError(err)) {
+    const bodyParserError = getBodyParserError(err);
+    if (bodyParserError) {
+      logger.warn(
+        { requestId, statusCode: bodyParserError.status, code: bodyParserError.code },
+        "request body rejected",
+      );
       res
-        .status(400)
-        .json(errorBody("invalid_json", "Request body is not valid JSON", requestId));
+        .status(bodyParserError.status)
+        .json(
+          errorBody(
+            bodyParserError.code,
+            bodyParserError.message,
+            requestId,
+          ),
+        );
       return;
     }
     if (err instanceof AppError) {

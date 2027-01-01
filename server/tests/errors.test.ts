@@ -20,6 +20,17 @@ describe("unknown routes", () => {
     expect(res.body.error.requestId).toBe(res.headers["x-request-id"]);
   });
 
+  it("responds 413 for an oversized JSON body instead of 500", async () => {
+    const oversized = `"${"a".repeat(1_100_000)}"`;
+    const res = await request(app)
+      .post("/health")
+      .set("Content-Type", "application/json")
+      .send(oversized)
+      .expect(413);
+    expect(res.body.error.code).toBe("payload_too_large");
+    expect(res.body.error.message).toBe("Request body is too large");
+  });
+
   it("responds 400 for malformed JSON without leaking the payload", async () => {
     const res = await request(app)
       .post("/health")

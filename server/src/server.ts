@@ -14,9 +14,18 @@ export interface RunningServer {
 
 export function startServer(config: Config, logger: Logger): RunningServer {
   const app = createApp({ logger });
-  const server = app.listen(config.PORT, config.HOST, () => {
+  const server = app.listen(config.PORT, config.HOST, (error?: Error) => {
+    if (error) {
+      logger.error({ err: error }, "server failed to listen");
+      return;
+    }
+    const address = server.address();
+    const actualPort =
+      address !== null && typeof address === "object"
+        ? address.port
+        : config.PORT;
     logger.info(
-      { host: config.HOST, port: config.PORT, env: config.NODE_ENV },
+      { host: config.HOST, port: actualPort, env: config.NODE_ENV },
       "server listening",
     );
   });
@@ -35,13 +44,17 @@ export function startServer(config: Config, logger: Logger): RunningServer {
     return closePromise;
   };
 
-  const address = server.address();
-  const port =
-    address !== null && typeof address === "object"
-      ? address.port
-      : config.PORT;
-
-  return { server, config, port, close };
+  return {
+    server,
+    config,
+    get port() {
+      const address = server.address();
+      return address !== null && typeof address === "object"
+        ? address.port
+        : config.PORT;
+    },
+    close,
+  };
 }
 
 function loadEnvFileIfPresent(): void {
