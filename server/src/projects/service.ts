@@ -39,7 +39,7 @@ export interface ProjectDto {
   topics: string[];
 }
 
-const projectSelect = {
+export const projectSelect = {
   id: true,
   fullName: true,
   htmlUrl: true,
@@ -64,7 +64,7 @@ type ProjectRow = Prisma.RepositoryGetPayload<{
   select: typeof projectSelect;
 }>;
 
-function toProjectDto(row: ProjectRow): ProjectDto {
+export function toProjectDto(row: ProjectRow): ProjectDto {
   return {
     id: row.id,
     fullName: row.fullName,
