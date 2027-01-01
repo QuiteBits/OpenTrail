@@ -207,5 +207,38 @@ describeDb("project discovery api (integration)", () => {
       .get("/api/v1/projects/not-a-uuid")
       .expect(400);
     expect(malformed.body.error.code).toBe("validation_failed");
+
+    const badEncoding = await request(application)
+      .get("/api/v1/projects/%E0%A4%A")
+      .expect(400);
+    expect(badEncoding.body.error.code).toBe("validation_failed");
+  });
+
+  it("treats percent signs literally in search and rejects NUL characters", async () => {
+    await seed();
+    const application = app();
+    const percent = await request(application)
+      .get("/api/v1/projects?search=%25")
+      .expect(200);
+    expect(percent.body.total).toBe(0);
+
+    const nul = await request(application)
+      .get("/api/v1/projects?search=%00")
+      .expect(400);
+    expect(nul.body.error.code).toBe("validation_failed");
+
+    await prisma!.repository.create({
+      data: {
+        githubId: 1004n,
+        fullName: "owner/ml",
+        htmlUrl: "https://github.com/owner/ml",
+        language: "Python",
+        topics: { create: [{ topic: "machine_learning" }] },
+      },
+    });
+    const byUnderscoreTopic = await request(application)
+      .get("/api/v1/projects?topic=machine_learning")
+      .expect(200);
+    expect(byUnderscoreTopic.body.total).toBe(1);
   });
 });

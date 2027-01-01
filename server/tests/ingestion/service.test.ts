@@ -18,6 +18,7 @@ function repoData(
 ): GithubRepositoryData {
   return {
     githubId: 777001n,
+    isPrivate: false,
     fullName: "owner/project-one",
     htmlUrl: "https://github.com/owner/project-one",
     description: "First project",
@@ -188,6 +189,25 @@ describeDb("github ingestion service (integration)", () => {
     expect(summary.scanned).toBe(3);
     expect(summary.created).toBe(1);
     expect(summary.updated).toBe(2);
+  });
+
+  it("never stores private repositories returned by search", async () => {
+    fake.repos = [
+      repoData({ isPrivate: true }),
+      repoData({
+        githubId: 777003n,
+        fullName: "owner/public-one",
+        htmlUrl: "https://github.com/owner/public-one",
+      }),
+    ];
+    const summary = await service.sync({ queries: ["q"] });
+    expect(summary.scanned).toBe(1);
+    expect(summary.created).toBe(1);
+    expect(
+      await prisma!.repository.findUnique({
+        where: { githubId: 777001n },
+      }),
+    ).toBeNull();
   });
 
   it("lists stale repositories (never synced or synced before the cutoff)", async () => {

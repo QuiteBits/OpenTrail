@@ -4,13 +4,33 @@ import type { DatabaseClient } from "../db/client.js";
 import { AppError } from "../errors.js";
 import { getProject, listProjects } from "./service.js";
 
+const noNul = (value: string) => !value.includes("\0");
+
 const projectListQuerySchema = z
   .object({
     page: z.coerce.number().int().min(1).max(10_000).default(1),
     pageSize: z.coerce.number().int().min(1).max(50).default(20),
-    language: z.string().trim().min(1).max(100).optional(),
-    topic: z.string().trim().min(1).max(100).optional(),
-    search: z.string().trim().min(1).max(200).optional(),
+    language: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .refine(noNul, "must not contain NUL characters")
+      .optional(),
+    topic: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .refine(noNul, "must not contain NUL characters")
+      .optional(),
+    search: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .refine(noNul, "must not contain NUL characters")
+      .optional(),
     minStars: z.coerce.number().int().min(0).max(1_000_000_000).optional(),
     goodFirstIssue: z
       .enum(["true", "false"])

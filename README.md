@@ -94,7 +94,7 @@ It searches GitHub with the documented discovery queries in `server/src/ingestio
 | `goodFirstIssue` | `true`/`false` filter on the observed good-first-issue label signal |
 | `sort` | `stars_desc` (default), `stars_asc`, `updated_desc`, or `name_asc`; ties break deterministically |
 
-Responses are `{items, page, pageSize, total, totalPages}` with an explicit DTO per project (including language byte counts and sorted topics, excluding internal sync fields). Unknown project IDs return `404 project_not_found`; malformed IDs return `400`.
+List responses use the envelope `{items, page, pageSize, total, totalPages}` with an explicit DTO per project (including language byte counts and sorted topics, excluding internal sync fields); the detail endpoint returns `{project}` with the same DTO. Unknown project IDs return `404 project_not_found`; malformed IDs return `400`.
 
 ### Database
 

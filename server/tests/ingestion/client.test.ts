@@ -205,6 +205,50 @@ describe("HttpGithubClient", () => {
     expect(calls).toHaveLength(1);
   });
 
+  it("marks private repositories from search payloads", async () => {
+    const { fetchFn } = sequenceFetch([
+      jsonResponse({
+        total_count: 1,
+        items: [{ ...sampleRepoPayload, private: true }],
+      }),
+    ]);
+    const client = new HttpGithubClient({
+      fetchFn: fetchFn as unknown as typeof fetch,
+      sleepFn: async () => undefined,
+    });
+    const page = await client.searchRepositories("x", {
+      perPage: 1,
+      page: 1,
+    });
+    expect(page.items[0]?.isPrivate).toBe(true);
+  });
+
+  it("retries when reading the response body fails transiently", async () => {
+    let calls = 0;
+    const fetchFn = vi.fn(async () => {
+      calls++;
+      if (calls === 1) {
+        return new Response(
+          new ReadableStream({
+            pull(controller) {
+              controller.error(new TypeError("socket hang up"));
+            },
+          }),
+          { headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return jsonResponse({ total_count: 0, items: [] });
+    });
+    const client = new HttpGithubClient({
+      fetchFn: fetchFn as unknown as typeof fetch,
+      sleepFn: async () => undefined,
+    });
+    await expect(
+      client.searchRepositories("x", { perPage: 1, page: 1 }),
+    ).resolves.toMatchObject({ totalCount: 0 });
+    expect(calls).toBe(2);
+  });
+
   it("detects good-first-issue and help-wanted labels via the named-label endpoint", async () => {
     const fetchFn = vi.fn(async (url: string) => {
       const parsed = new URL(String(url));

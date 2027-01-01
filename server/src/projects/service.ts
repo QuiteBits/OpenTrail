@@ -102,6 +102,10 @@ function orderByFor(sort: ProjectSort): Prisma.RepositoryOrderByWithRelationInpu
   }
 }
 
+function escapeLikePattern(value: string): string {
+  return value.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
+}
+
 export interface ProjectListResult {
   items: ProjectDto[];
   page: number;
@@ -117,16 +121,40 @@ export async function listProjects(
   const where: Prisma.RepositoryWhereInput = {
     archived: false,
     ...(query.language
-      ? { language: { equals: query.language, mode: "insensitive" } }
+      ? {
+          language: {
+            equals: escapeLikePattern(query.language),
+            mode: "insensitive",
+          },
+        }
       : {}),
     ...(query.topic
-      ? { topics: { some: { topic: { equals: query.topic.toLowerCase(), mode: "insensitive" } } } }
+      ? {
+          topics: {
+            some: {
+              topic: {
+                equals: escapeLikePattern(query.topic.toLowerCase()),
+                mode: "insensitive",
+              },
+            },
+          },
+        }
       : {}),
     ...(query.search
       ? {
           OR: [
-            { fullName: { contains: query.search, mode: "insensitive" } },
-            { description: { contains: query.search, mode: "insensitive" } },
+            {
+              fullName: {
+                contains: escapeLikePattern(query.search),
+                mode: "insensitive",
+              },
+            },
+            {
+              description: {
+                contains: escapeLikePattern(query.search),
+                mode: "insensitive",
+              },
+            },
           ],
         }
       : {}),
