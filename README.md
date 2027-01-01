@@ -108,6 +108,17 @@ Prisma is pinned to the 6.x line for this foundation. Upgrading to the current m
 
 Unknown routes return `404` and errors return JSON shaped as `{"error":{"code":"...","message":"...","requestId":"..."}}`. Responses never include stack traces, and request logs never include credentials, cookies, authorization headers, or query strings. Importing the Express app (`createApp` in `server/src/app.ts`) does not open a port; process startup lives in `server/src/server.ts`, which also handles graceful shutdown on `SIGTERM`/`SIGINT`.
 
+### Authentication
+
+GitHub OAuth (authorization-code flow, `read:user` scope only) with database-backed sessions — no session state is kept on the server filesystem:
+
+- `GET /api/v1/auth/github` — begins login (stores a single-use, 10-minute OAuth `state`) and redirects to GitHub.
+- `GET /api/v1/auth/github/callback` — verifies state, exchanges the code server-side, upserts the local user by GitHub's stable numeric ID, sets an `HttpOnly` `SameSite=Lax` session cookie (`Secure` in production, or when `SESSION_COOKIE_SECURE=true`), then redirects to `APP_BASE_URL` if configured, otherwise returns the user as JSON.
+- `GET /api/v1/users/me` — current user; unauthenticated requests get `401 {"error":{"code":"unauthenticated",...}}`.
+- `POST /api/v1/auth/logout` — revokes the session and clears the cookie (`204`).
+
+Required when sign-in is used (the server still boots without them; invoking auth then returns `503`): `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and `GITHUB_REDIRECT_URI` set to the deployed callback URL above, registered exactly in the GitHub OAuth app. `SESSION_TTL_DAYS` (default 30) controls session lifetime. OAuth codes and tokens are never logged or returned to clients; only SHA-256 hashes of session tokens and OAuth states are stored.
+
 ## License
 
 A license has not yet been declared in this repository. Until one is added, do not assume the code is available for unrestricted reuse or redistribution.
