@@ -1,5 +1,13 @@
 import { z } from "zod";
 
+const postgresUrl = z
+  .string()
+  .refine(
+    (value) =>
+      value.startsWith("postgresql://") || value.startsWith("postgres://"),
+    "must be a postgresql:// or postgres:// URL",
+  );
+
 const envSchema = z.object({
   NODE_ENV: z
     .enum(["development", "test", "production"])
@@ -9,6 +17,8 @@ const envSchema = z.object({
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .default("info"),
+  DATABASE_URL: postgresUrl.optional(),
+  DIRECT_URL: postgresUrl.optional(),
 });
 
 export type Config = z.infer<typeof envSchema>;

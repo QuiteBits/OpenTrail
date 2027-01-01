@@ -1,6 +1,7 @@
 import type { Server } from "node:http";
 import { pathToFileURL } from "node:url";
 import { createApp } from "./app.js";
+import { disconnectPrismaClient } from "./db/client.js";
 import { loadConfig, type Config } from "./config.js";
 import { createLogger, type Logger } from "./logger.js";
 
@@ -87,6 +88,7 @@ function main(): void {
     force.unref();
     running
       .close()
+      .then(() => disconnectPrismaClient())
       .then(() => {
         clearTimeout(force);
         process.exit(0);

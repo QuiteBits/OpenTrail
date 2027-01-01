@@ -9,7 +9,30 @@ describe("loadConfig", () => {
       PORT: 3000,
       HOST: "0.0.0.0",
       LOG_LEVEL: "info",
+      DATABASE_URL: undefined,
+      DIRECT_URL: undefined,
     });
+  });
+
+  it("accepts postgresql connection URLs and leaves them unset otherwise", () => {
+    const config = loadConfig({
+      DATABASE_URL: "postgresql://user:pass@host:5432/opentrail",
+      DIRECT_URL: "postgres://user:pass@host:5432/opentrail",
+    });
+    expect(config.DATABASE_URL).toContain("postgresql://");
+    expect(config.DIRECT_URL).toContain("postgres://");
+  });
+
+  it("rejects a non-postgresql DATABASE_URL without echoing its value", () => {
+    const secretValue = "mysql://user:super-secret-password@host/db";
+    let message = "";
+    try {
+      loadConfig({ DATABASE_URL: secretValue });
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+    expect(message).toContain("DATABASE_URL");
+    expect(message).not.toContain("super-secret-password");
   });
 
   it("parses explicit values", () => {

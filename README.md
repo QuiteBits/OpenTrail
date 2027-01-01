@@ -43,7 +43,7 @@ The sequence may change as implementation uncovers technical constraints. The ar
 
 ## Development setup
 
-The backend lives in [`server/`](server/) (Node.js 20+, TypeScript, Express 5). No database or other service is required yet.
+The backend lives in [`server/`](server/) (Node.js 20+, TypeScript, Express 5). The API starts and `GET /health` responds without any database connection; PostgreSQL (via Prisma) is only contacted when database-backed features use it (see [Database](#database)).
 
 ```bash
 cd server
@@ -61,8 +61,39 @@ Available scripts (run from `server/`):
 | `npm start` | Run the compiled production build |
 | `npm run typecheck` | Strict TypeScript check (sources and tests) |
 | `npm test` | Run the test suite (Vitest + Supertest) |
+| `npm run db:generate` | Generate the Prisma client |
+| `npm run db:migrate` | Create and apply a development migration |
+| `npm run db:deploy` | Apply migrations to a database (deployment) |
+| `npm run db:status` | Show migration status |
 
 Configuration is validated at startup with Zod; invalid values fail fast with a message naming the offending variable. See [`server/.env.example`](server/.env.example) for the variables.
+
+### Database
+
+PostgreSQL is the only durable database (Neon in production). The Prisma schema in [`server/prisma/schema.prisma`](server/prisma/schema.prisma) models users (by stable GitHub numeric ID), user preferences, repositories (by stable GitHub numeric ID) with their languages and topics, bookmarks (unique per user/repository), and recommendation runs/results. No queue tables exist in this schema; pg-boss will own its schema in a later issue.
+
+Two connection strings are configured:
+
+- `DATABASE_URL` — the **pooled** connection used by the running application (Neon's pooled endpoint).
+- `DIRECT_URL` — the **direct** (non-pooled) connection used by Prisma migrations. Migrations must not run through transaction pooling.
+
+Both are optional at process startup: the server boots and serves `/health` without them, and using the database without `DATABASE_URL` set fails immediately with a configuration error naming the variable. Never commit real values.
+
+Run migrations against a local PostgreSQL (for example `docker run -e POSTGRES_PASSWORD=... -p 5432:5432 postgres:16-alpine`) with both variables pointing at it, then:
+
+```bash
+cd server
+npm run db:deploy   # apply committed migrations to a clean database
+npm run db:status
+```
+
+Database integration tests run against an isolated test database when `TEST_DATABASE_URL` is set, and are reported as skipped otherwise:
+
+```bash
+TEST_DATABASE_URL=postgresql://postgres:password@127.0.0.1:5432/opentrail_test npm test
+```
+
+Prisma is pinned to the 6.x line for this foundation. Upgrading to the current major is a separate, deliberate change; note the Prisma CLI's own transitive advisories do not affect the runtime client.
 
 `GET /health` returns `200` with a stable body:
 
