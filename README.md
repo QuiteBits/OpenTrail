@@ -68,6 +68,18 @@ Available scripts (run from `server/`):
 
 Configuration is validated at startup with Zod; invalid values fail fast with a message naming the offending variable. See [`server/.env.example`](server/.env.example) for the variables.
 
+### Repository ingestion
+
+A bounded GitHub ingestion sync maintains the local catalogue so discovery never calls GitHub synchronously:
+
+```bash
+cd server
+npm run ingest        # development (tsx)
+npm run ingest:prod   # compiled build
+```
+
+It searches GitHub with the documented discovery queries in `server/src/ingestion/service.ts` (star/topic criteria, bounded pages and repository count per run), then upserts each repository by GitHub's stable numeric ID with its languages, normalized topics, star/fork/issue counts, archived/fork flags, a sync timestamp, and observed `good first issue` / `help wanted` label signals (with observation time). Transient failures retry with bounded backoff (honoring `Retry-After`); rate-limit exhaustion stops the run cleanly; per-repository failures are recorded on the row (`syncError`) without aborting the sync. Set `GITHUB_TOKEN` to raise GitHub API limits — public ingestion works without one. The background-worker wiring that runs this on a schedule arrives with the pg-boss issue.
+
 ### Database
 
 PostgreSQL is the only durable database (Neon in production). The Prisma schema in [`server/prisma/schema.prisma`](server/prisma/schema.prisma) models users (by stable GitHub numeric ID), user preferences, repositories (by stable GitHub numeric ID) with their languages and topics, bookmarks (unique per user/repository), and recommendation runs/results. No queue tables exist in this schema; pg-boss will own its schema in a later issue.
