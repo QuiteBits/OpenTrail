@@ -6,8 +6,11 @@ import { AppError } from "../errors.js";
 import type { Logger } from "../logger.js";
 import { toUserDto } from "../users/dto.js";
 import {
+  getOAuthStateCookieValue,
   getSessionToken,
+  serializeClearedOAuthStateCookie,
   serializeClearedSessionCookie,
+  serializeOAuthStateCookie,
   serializeSessionCookie,
 } from "./cookies.js";
 import {
@@ -26,10 +29,10 @@ export interface AuthRouterDeps {
 }
 
 function isCookieSecure(config: Config | undefined): boolean {
-  if (config?.SESSION_COOKIE_SECURE) {
-    return config.SESSION_COOKIE_SECURE === "true";
+  if (config?.NODE_ENV === "production") {
+    return true;
   }
-  return config?.NODE_ENV === "production";
+  return config?.SESSION_COOKIE_SECURE === "true";
 }
 
 function notConfigured(
@@ -71,6 +74,12 @@ export function createAuthRouter(deps: AuthRouterDeps) {
       }
       const client = resolveGithubClient();
       const state = await deps.sessions.createOAuthState();
+      res.setHeader(
+        "Set-Cookie",
+        serializeOAuthStateCookie(state, {
+          secure: isCookieSecure(deps.config),
+        }),
+      );
       res.redirect(302, client.buildAuthorizeUrl(state));
     } catch (error) {
       next(error);
@@ -82,15 +91,13 @@ export function createAuthRouter(deps: AuthRouterDeps) {
       if (!deps.prisma || !deps.sessions) {
         throw notConfigured(deps.logger, "database");
       }
+      const secure = isCookieSecure(deps.config);
+      res.setHeader(
+        "Set-Cookie",
+        serializeClearedOAuthStateCookie({ secure }),
+      );
       const code = typeof req.query.code === "string" ? req.query.code : "";
       const state = typeof req.query.state === "string" ? req.query.state : "";
-      if (!code || !state) {
-        throw new AppError(
-          400,
-          "oauth_callback_invalid",
-          "Missing authorization code or state",
-        );
-      }
       const providerError =
         typeof req.query.error === "string" ? req.query.error : "";
       if (providerError) {
@@ -98,6 +105,21 @@ export function createAuthRouter(deps: AuthRouterDeps) {
           400,
           "oauth_denied",
           "GitHub sign-in was denied or failed",
+        );
+      }
+      if (!code || !state) {
+        throw new AppError(
+          400,
+          "oauth_callback_invalid",
+          "Missing authorization code or state",
+        );
+      }
+      const cookieState = getOAuthStateCookieValue(req.headers.cookie);
+      if (!cookieState || cookieState !== state) {
+        throw new AppError(
+          400,
+          "oauth_state_invalid",
+          "OAuth state is invalid or expired",
         );
       }
       const stateValid = await deps.sessions.consumeOAuthState(state);
@@ -144,8 +166,7 @@ export function createAuthRouter(deps: AuthRouterDeps) {
         },
       });
       const session = await deps.sessions.createSession(user.id);
-      const secure = isCookieSecure(deps.config);
-      res.setHeader(
+      res.appendHeader(
         "Set-Cookie",
         serializeSessionCookie(session.token, {
           secure,

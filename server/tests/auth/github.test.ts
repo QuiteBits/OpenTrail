@@ -61,6 +61,22 @@ describe("HttpGithubOAuthClient", () => {
     );
   });
 
+  it("maps transport failures in exchange and profile fetch to GithubOAuthError", async () => {
+    const failing = new HttpGithubOAuthClient({
+      clientId: "client-123",
+      clientSecret: "secret-xyz",
+      fetchFn: async () => {
+        throw new TypeError("fetch failed");
+      },
+    });
+    await expect(failing.exchangeCode("good-code")).rejects.toBeInstanceOf(
+      GithubOAuthError,
+    );
+    await expect(failing.fetchProfile("token")).rejects.toBeInstanceOf(
+      GithubOAuthError,
+    );
+  });
+
   it("fetches and parses the minimum profile with a BigInt id", async () => {
     const client = new HttpGithubOAuthClient({
       clientId: "client-123",

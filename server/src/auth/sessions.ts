@@ -32,6 +32,9 @@ export class SessionService {
   async createSession(
     userId: string,
   ): Promise<{ token: string; expiresAt: Date }> {
+    await this.prisma.session.deleteMany({
+      where: { expiresAt: { lt: new Date() } },
+    });
     const token = generateToken();
     const expiresAt = new Date(Date.now() + this.ttlMs);
     await this.prisma.session.create({
@@ -54,13 +57,16 @@ export class SessionService {
       return null;
     }
     if (session.expiresAt.getTime() <= Date.now()) {
-      await this.prisma.session.delete({ where: { id: session.id } });
+      await this.prisma.session.deleteMany({ where: { id: session.id } });
       return null;
     }
-    await this.prisma.session.update({
+    const updated = await this.prisma.session.updateMany({
       where: { id: session.id },
       data: { lastUsedAt: new Date() },
     });
+    if (updated.count !== 1) {
+      return null;
+    }
     return {
       sessionId: session.id,
       user: session.user,
@@ -78,6 +84,9 @@ export class SessionService {
   }
 
   async createOAuthState(): Promise<string> {
+    await this.prisma.oAuthLoginState.deleteMany({
+      where: { expiresAt: { lt: new Date() } },
+    });
     const state = generateToken();
     await this.prisma.oAuthLoginState.create({
       data: {
@@ -98,7 +107,12 @@ export class SessionService {
     if (!record) {
       return false;
     }
-    await this.prisma.oAuthLoginState.delete({ where: { id: record.id } });
+    const { count } = await this.prisma.oAuthLoginState.deleteMany({
+      where: { id: record.id },
+    });
+    if (count !== 1) {
+      return false;
+    }
     return record.expiresAt.getTime() > Date.now();
   }
 }

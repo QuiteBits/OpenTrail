@@ -71,7 +71,9 @@ export class HttpGithubOAuthClient implements GithubOAuthClient {
   }
 
   async exchangeCode(code: string): Promise<string> {
-    const response = await this.fetchFn(
+    let response: Response;
+    try {
+      response = await this.fetchFn(
       "https://github.com/login/oauth/access_token",
       {
         method: "POST",
@@ -87,7 +89,10 @@ export class HttpGithubOAuthClient implements GithubOAuthClient {
         }),
         signal: AbortSignal.timeout(this.timeoutMs),
       },
-    );
+      );
+    } catch {
+      throw new GithubOAuthError("GitHub token exchange request failed");
+    }
     if (!response.ok) {
       throw new GithubOAuthError(
         `GitHub token exchange failed with status ${response.status}`,
@@ -108,15 +113,20 @@ export class HttpGithubOAuthClient implements GithubOAuthClient {
   }
 
   async fetchProfile(accessToken: string): Promise<GithubProfile> {
-    const response = await this.fetchFn("https://api.github.com/user", {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        Accept: "application/vnd.github+json",
-        "User-Agent": "opentrail-server",
-        "X-GitHub-Api-Version": "2022-11-28",
-      },
-      signal: AbortSignal.timeout(this.timeoutMs),
-    });
+    let response: Response;
+    try {
+      response = await this.fetchFn("https://api.github.com/user", {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          Accept: "application/vnd.github+json",
+          "User-Agent": "opentrail-server",
+          "X-GitHub-Api-Version": "2022-11-28",
+        },
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch {
+      throw new GithubOAuthError("GitHub profile request failed");
+    }
     if (!response.ok) {
       throw new GithubOAuthError(
         `GitHub profile request failed with status ${response.status}`,
