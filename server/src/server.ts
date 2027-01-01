@@ -1,7 +1,11 @@
 import type { Server } from "node:http";
 import { pathToFileURL } from "node:url";
 import { createApp } from "./app.js";
-import { disconnectPrismaClient } from "./db/client.js";
+import {
+  disconnectPrismaClient,
+  getPrismaClient,
+  type DatabaseClient,
+} from "./db/client.js";
 import { loadConfig, type Config } from "./config.js";
 import { createLogger, type Logger } from "./logger.js";
 
@@ -12,8 +16,16 @@ export interface RunningServer {
   close: () => Promise<void>;
 }
 
-export function startServer(config: Config, logger: Logger): RunningServer {
-  const app = createApp({ logger });
+export function startServer(
+  config: Config,
+  logger: Logger,
+  prisma?: DatabaseClient,
+): RunningServer {
+  const app = createApp({
+    logger,
+    config,
+    ...(prisma ? { prisma } : {}),
+  });
   const server = app.listen(config.PORT, config.HOST, (error?: Error) => {
     if (error) {
       logger.error({ err: error }, "server failed to listen");
@@ -80,7 +92,10 @@ function main(): void {
   }
 
   const logger = createLogger(config.LOG_LEVEL);
-  const running = startServer(config, logger);
+  const prisma = config.DATABASE_URL
+    ? getPrismaClient(config)
+    : undefined;
+  const running = startServer(config, logger, prisma);
 
   running.server.once("error", (error) => {
     logger.error({ err: error }, "server failed");

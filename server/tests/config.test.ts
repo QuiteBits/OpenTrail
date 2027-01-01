@@ -11,6 +11,13 @@ describe("loadConfig", () => {
       LOG_LEVEL: "info",
       DATABASE_URL: undefined,
       DIRECT_URL: undefined,
+      GITHUB_CLIENT_ID: undefined,
+      GITHUB_CLIENT_SECRET: undefined,
+      GITHUB_REDIRECT_URI: undefined,
+      GITHUB_TOKEN: undefined,
+      APP_BASE_URL: undefined,
+      SESSION_TTL_DAYS: 30,
+      SESSION_COOKIE_SECURE: undefined,
     });
   });
 
