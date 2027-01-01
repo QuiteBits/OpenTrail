@@ -163,10 +163,19 @@ export class GithubIngestionService {
       failed: 0,
     };
 
+    const perQueryCap = Math.max(
+      Math.ceil(maxRepositories / Math.max(queries.length, 1)),
+      1,
+    );
+
     for (const query of queries) {
+      let scannedForQuery = 0;
       for (let page = 1; page <= maxPagesPerQuery; page++) {
-        if (summary.scanned >= maxRepositories) {
-          return summary;
+        if (
+          summary.scanned >= maxRepositories ||
+          scannedForQuery >= perQueryCap
+        ) {
+          break;
         }
         let pageItems;
         try {
@@ -189,10 +198,14 @@ export class GithubIngestionService {
           break;
         }
         for (const item of pageItems.items) {
-          if (summary.scanned >= maxRepositories) {
-            return summary;
+          if (
+            summary.scanned >= maxRepositories ||
+            scannedForQuery >= perQueryCap
+          ) {
+            break;
           }
           summary.scanned++;
+          scannedForQuery++;
           try {
             const outcome = await this.upsertRepository(item);
             if (outcome === "created") {

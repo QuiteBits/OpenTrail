@@ -118,7 +118,8 @@ describe("HttpGithubClient", () => {
     expect(delays).toEqual([2000]);
   });
 
-  it("throws rate_limited after bounded retries are exhausted", async () => {
+  it("stops immediately with rate_limited when the required wait exceeds the budget", async () => {
+    const delays: number[] = [];
     const { fetchFn, calls } = sequenceFetch([
       jsonResponse(
         { message: "limited" },
@@ -128,12 +129,66 @@ describe("HttpGithubClient", () => {
     const client = new HttpGithubClient({
       fetchFn: fetchFn as unknown as typeof fetch,
       maxRetries: 2,
-      sleepFn: async () => undefined,
+      sleepFn: async (ms) => {
+        delays.push(ms);
+      },
     });
     await expect(
       client.searchRepositories("x", { perPage: 1, page: 1 }),
     ).rejects.toMatchObject({ code: "rate_limited" });
-    expect(calls).toHaveLength(3);
+    // No Retry-After header means GitHub guidance is to wait at least a
+    // minute, which exceeds the 30s budget: stop instead of retrying early.
+    expect(calls).toHaveLength(1);
+    expect(delays).toEqual([]);
+  });
+
+  it("classifies header-less secondary rate limits and plain 403s", async () => {
+    const secondary = sequenceFetch([
+      jsonResponse({
+        message:
+          "You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
+      }, { status: 403 }),
+    ]);
+    const secondaryClient = new HttpGithubClient({
+      fetchFn: secondary.fetchFn as unknown as typeof fetch,
+      sleepFn: async () => undefined,
+    });
+    await expect(
+      secondaryClient.searchRepositories("x", { perPage: 1, page: 1 }),
+    ).rejects.toMatchObject({ code: "rate_limited" });
+
+    const permission = sequenceFetch([
+      jsonResponse({ message: "Resource not accessible by integration" }, { status: 403 }),
+    ]);
+    const permissionClient = new HttpGithubClient({
+      fetchFn: permission.fetchFn as unknown as typeof fetch,
+      sleepFn: async () => undefined,
+    });
+    await expect(
+      permissionClient.searchRepositories("x", { perPage: 1, page: 1 }),
+    ).rejects.toMatchObject({ code: "http_error", status: 403 });
+  });
+
+  it("does not retry earlier than a long Retry-After requires", async () => {
+    const delays: number[] = [];
+    const { fetchFn, calls } = sequenceFetch([
+      jsonResponse(
+        { message: "slow down" },
+        { status: 429, headers: { "retry-after": "120" } },
+      ),
+      jsonResponse({ total_count: 0, items: [] }),
+    ]);
+    const client = new HttpGithubClient({
+      fetchFn: fetchFn as unknown as typeof fetch,
+      sleepFn: async (ms) => {
+        delays.push(ms);
+      },
+    });
+    await expect(
+      client.searchRepositories("x", { perPage: 1, page: 1 }),
+    ).rejects.toMatchObject({ code: "rate_limited" });
+    expect(calls).toHaveLength(1);
+    expect(delays).toEqual([]);
   });
 
   it("rejects malformed success payloads as invalid_response without retrying", async () => {
@@ -142,22 +197,21 @@ describe("HttpGithubClient", () => {
       fetchFn: fetchFn as unknown as typeof fetch,
       sleepFn: async () => undefined,
     });
-    await expect(
-      client.searchRepositories("x", { perPage: 1, page: 1 }),
-    ).rejects.toBeInstanceOf(GithubApiError);
-    await expect(
-      client.searchRepositories("x", { perPage: 1, page: 1 }),
-    ).rejects.toMatchObject({ code: "invalid_response" });
-    expect(calls).toHaveLength(2);
+    const error = await client
+      .searchRepositories("x", { perPage: 1, page: 1 })
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(GithubApiError);
+    expect(error).toMatchObject({ code: "invalid_response" });
+    expect(calls).toHaveLength(1);
   });
 
-  it("detects good-first-issue and help-wanted labels case-insensitively", async () => {
+  it("detects good-first-issue and help-wanted labels via the named-label endpoint", async () => {
     const fetchFn = vi.fn(async (url: string) => {
       const parsed = new URL(String(url));
-      if (parsed.searchParams.get("name") === "good first issue") {
-        return jsonResponse([{ name: "Good First Issue" }]);
+      if (parsed.pathname.endsWith("/labels/good%20first%20issue")) {
+        return jsonResponse({ name: "Good First Issue" });
       }
-      return jsonResponse([]);
+      return jsonResponse({ message: "Not Found" }, { status: 404 });
     });
     const client = new HttpGithubClient({
       fetchFn: fetchFn as unknown as typeof fetch,

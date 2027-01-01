@@ -40,13 +40,15 @@ class FakeGithubClient implements GithubClient {
     hasGoodFirstIssue: true,
     hasHelpWanted: false,
   };
+  queriesSeen: string[] = [];
   failLanguagesFor = new Set<string>();
   rateLimitLanguagesFor = new Set<string>();
 
   async searchRepositories(
-    _query: string,
+    query: string,
     options: { page: number },
   ): Promise<GithubSearchPage> {
+    this.queriesSeen.push(query);
     if (options.page > 1) {
       return { items: [], totalCount: this.repos.length };
     }
@@ -175,6 +177,17 @@ describeDb("github ingestion service (integration)", () => {
     const summary = await service.sync({ queries: ["q"] });
     expect(summary.stoppedReason).toBe("rate_limited");
     expect(await prisma!.repository.count()).toBe(0);
+  });
+
+  it("reserves discovery budget for every query instead of starving later ones", async () => {
+    const summary = await service.sync({
+      queries: ["query-a", "query-b", "query-c"],
+      maxRepositories: 3,
+    });
+    expect(fake.queriesSeen).toEqual(["query-a", "query-b", "query-c"]);
+    expect(summary.scanned).toBe(3);
+    expect(summary.created).toBe(1);
+    expect(summary.updated).toBe(2);
   });
 
   it("lists stale repositories (never synced or synced before the cutoff)", async () => {

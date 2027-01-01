@@ -103,7 +103,7 @@ const languagesResponseSchema = z.record(
   z.number().int().nonnegative(),
 );
 
-const labelsResponseSchema = z.array(z.object({ name: z.string() }));
+const labelResponseSchema = z.object({ name: z.string() });
 
 export interface HttpGithubClientOptions {
   token?: string;
@@ -145,32 +145,47 @@ export class HttpGithubClient implements GithubClient {
     this.sleepFn = options.sleepFn ?? defaultSleep;
   }
 
-  private retryDelayMs(response: Response, attempt: number): number {
+  private retryAfterMs(response: Response): number | null {
     const retryAfter = response.headers.get("retry-after");
-    if (retryAfter) {
-      const seconds = Number(retryAfter);
-      if (Number.isFinite(seconds) && seconds >= 0) {
-        return Math.min(seconds * 1000, maxRetryDelayMs);
-      }
-      const dateMs = Date.parse(retryAfter);
-      if (Number.isFinite(dateMs)) {
-        return Math.min(Math.max(0, dateMs - Date.now()), maxRetryDelayMs);
-      }
+    if (!retryAfter) {
+      return null;
     }
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds) && seconds >= 0) {
+      return seconds * 1000;
+    }
+    const dateMs = Date.parse(retryAfter);
+    if (Number.isFinite(dateMs)) {
+      return Math.max(0, dateMs - Date.now());
+    }
+    return null;
+  }
+
+  private retryDelayMs(response: Response, attempt: number): number {
     return Math.min(
       this.baseRetryDelayMs * 2 ** attempt,
       maxRetryDelayMs,
     );
   }
 
-  private isRateLimited(response: Response): boolean {
-    if (response.status !== 403 && response.status !== 429) {
+  private async isRateLimited(response: Response): Promise<boolean> {
+    if (response.status === 429) {
+      return true;
+    }
+    if (response.status !== 403) {
       return false;
     }
-    return (
+    if (
       response.headers.get("x-ratelimit-remaining") === "0" ||
       response.headers.get("retry-after") !== null
-    );
+    ) {
+      return true;
+    }
+    const body = await response
+      .clone()
+      .text()
+      .catch(() => "");
+    return body.toLowerCase().includes("secondary rate limit");
   }
 
   private async requestJson(url: string): Promise<unknown> {
@@ -210,14 +225,18 @@ export class HttpGithubClient implements GithubClient {
         }
       }
 
-      if (this.isRateLimited(response)) {
+      if (await this.isRateLimited(response)) {
         lastError = new GithubApiError(
           "rate_limited",
           `GitHub rate limit reached (status ${response.status})`,
           response.status,
         );
-        if (attempt < this.maxRetries) {
-          await this.sleepFn(this.retryDelayMs(response, attempt));
+        const requiredDelayMs = this.retryAfterMs(response) ?? 60_000;
+        if (
+          attempt < this.maxRetries &&
+          requiredDelayMs <= maxRetryDelayMs
+        ) {
+          await this.sleepFn(requiredDelayMs);
           continue;
         }
         throw lastError;
@@ -298,23 +317,24 @@ export class HttpGithubClient implements GithubClient {
 
   async getLabelSignals(fullName: string): Promise<GithubLabelSignals> {
     const hasLabel = async (label: string): Promise<boolean> => {
-      const url = new URL(
-        `https://api.github.com/repos/${repoPath(fullName)}/labels`,
-      );
-      url.searchParams.set("name", label);
-      url.searchParams.set("per_page", "10");
-      const parsed = labelsResponseSchema.safeParse(
-        await this.requestJson(url.toString()),
-      );
-      if (!parsed.success) {
-        throw new GithubApiError(
-          "invalid_response",
-          "GitHub labels response was invalid",
+      const url = `https://api.github.com/repos/${repoPath(fullName)}/labels/${encodeURIComponent(label)}`;
+      try {
+        const parsed = labelResponseSchema.safeParse(
+          await this.requestJson(url),
         );
+        if (!parsed.success) {
+          throw new GithubApiError(
+            "invalid_response",
+            "GitHub label response was invalid",
+          );
+        }
+        return parsed.data.name.toLowerCase() === label.toLowerCase();
+      } catch (error) {
+        if (error instanceof GithubApiError && error.status === 404) {
+          return false;
+        }
+        throw error;
       }
-      return parsed.data.some(
-        (entry) => entry.name.toLowerCase() === label.toLowerCase(),
-      );
     };
     const [hasGoodFirstIssue, hasHelpWanted] = await Promise.all([
       hasLabel("good first issue"),
