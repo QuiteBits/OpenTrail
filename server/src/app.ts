@@ -9,6 +9,7 @@ import type { Config } from "./config.js";
 import type { DatabaseClient } from "./db/client.js";
 import { createErrorHandler, createNotFoundHandler } from "./errors.js";
 import type { Logger } from "./logger.js";
+import { createProjectsRouter } from "./projects/routes.js";
 import { createUsersRouter } from "./users/routes.js";
 
 const requestIdPattern = /^[A-Za-z0-9._-]{1,128}$/;
@@ -75,6 +76,7 @@ export function createApp(deps: AppDeps) {
     }),
   );
   app.use("/api/v1/users", createUsersRouter(sessions));
+  app.use("/api/v1/projects", createProjectsRouter(deps.prisma));
 
   app.use(createNotFoundHandler());
   app.use(createErrorHandler(deps.logger));
