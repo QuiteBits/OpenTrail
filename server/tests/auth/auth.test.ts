@@ -176,9 +176,7 @@ describeDb("github oauth and sessions (integration)", () => {
       }),
       githubClient: fakeGithubClient,
     });
-    const res = await request(strictApp)
-      .get("/api/v1/auth/github")
-      .expect(302);
+    const res = await request(strictApp).get("/api/v1/auth/github").expect(302);
     const cookies = res.headers["set-cookie"] as unknown as string[];
     const stateCookie = cookies.find((header) =>
       header.startsWith("opentrail_oauth_state="),
