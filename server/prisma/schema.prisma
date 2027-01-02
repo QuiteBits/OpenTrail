@@ -84,6 +84,9 @@ model Repository {
   hasIssues      Boolean             @default(true)
   isFork         Boolean             @default(false)
   archived       Boolean             @default(false)
+  hasGoodFirstIssueLabel Boolean      @default(false)
+  hasHelpWantedLabel     Boolean      @default(false)
+  labelSignalsObservedAt DateTime?
   lastSyncedAt   DateTime?
   syncError      String?
   createdAt      DateTime            @default(now())
@@ -96,6 +99,7 @@ model Repository {
   @@index([language])
   @@index([archived, stars])
   @@index([lastSyncedAt])
+  @@index([hasGoodFirstIssueLabel])
 }
 
 model RepositoryLanguage {
