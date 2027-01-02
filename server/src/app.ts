@@ -5,6 +5,11 @@ import { pinoHttp } from "pino-http";
 import { createAuthRouter } from "./auth/routes.js";
 import { createBookmarksRouter } from "./bookmarks/routes.js";
 import { createPreferencesRouter } from "./preferences/routes.js";
+import {
+  createRecommendationsRouter,
+  type RecommendationRefreshProcessor,
+} from "./recommendations/routes.js";
+import { RefreshTracker } from "./recommendations/refresh-tracker.js";
 import { SessionService } from "./auth/sessions.js";
 import type { GithubOAuthClient } from "./auth/github.js";
 import type { Config } from "./config.js";
@@ -21,6 +26,12 @@ export interface AppDeps {
   prisma?: DatabaseClient;
   config?: Config;
   githubClient?: GithubOAuthClient;
+  processRecommendationRefresh?: RecommendationRefreshProcessor;
+  refreshTracker?: RefreshTracker;
+}
+
+export function createRefreshTracker(): RefreshTracker {
+  return new RefreshTracker();
 }
 
 export function createApp(deps: AppDeps) {
@@ -86,6 +97,18 @@ export function createApp(deps: AppDeps) {
   app.use(
     "/api/v1/bookmarks",
     createBookmarksRouter(deps.prisma, sessions),
+  );
+  app.use(
+    "/api/v1/recommendations",
+    createRecommendationsRouter({
+      logger: deps.logger,
+      ...(deps.prisma ? { prisma: deps.prisma } : {}),
+      ...(sessions ? { sessions } : {}),
+      ...(deps.processRecommendationRefresh
+        ? { processRefresh: deps.processRecommendationRefresh }
+        : {}),
+      refreshTracker: deps.refreshTracker ?? new RefreshTracker(),
+    }),
   );
 
   app.use(createNotFoundHandler());

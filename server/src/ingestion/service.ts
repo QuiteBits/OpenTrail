@@ -142,7 +142,7 @@ export class GithubIngestionService {
     );
     const updated = await this.prisma.repository.updateMany({
       where: { githubId: item.githubId },
-      data: { syncError: message },
+      data: { syncError: message, archived: item.archived },
     });
     if (updated.count === 0) {
       await this.prisma.repository.create({

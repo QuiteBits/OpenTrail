@@ -111,7 +111,7 @@ For Neon, use an appropriate pooled connection for normal application queries an
 
 ## 8. Initial API surface
 
-This is the planned MVP surface. `GET /health`, the OAuth/session endpoints (`GET /api/v1/auth/github`, `GET /api/v1/auth/github/callback`, `GET /api/v1/users/me`, `POST /api/v1/auth/logout`), the discovery endpoints (`GET /api/v1/projects`, `GET /api/v1/projects/:id`), and the preferences/bookmarks endpoints (`GET`/`PATCH /api/v1/preferences`, `GET`/`POST /api/v1/bookmarks`, `DELETE /api/v1/bookmarks/:repositoryId`) are implemented; the remaining endpoints are not implemented yet and must not be described as available until their respective issues land.
+This is the planned MVP surface. `GET /health`, the OAuth/session endpoints (`GET /api/v1/auth/github`, `GET /api/v1/auth/github/callback`, `GET /api/v1/users/me`, `POST /api/v1/auth/logout`), the discovery endpoints (`GET /api/v1/projects`, `GET /api/v1/projects/:id`), the preferences/bookmarks endpoints (`GET`/`PATCH /api/v1/preferences`, `GET`/`POST /api/v1/bookmarks`, `DELETE /api/v1/bookmarks/:repositoryId`), and the recommendation endpoints (`GET /api/v1/recommendations`, `POST /api/v1/recommendations/refresh`) are implemented; the remaining endpoints are not implemented yet and must not be described as available until their respective issues land.
 
 - `GET /health`
 - `GET /api/v1/users/me`

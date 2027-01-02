@@ -7,6 +7,7 @@ import {
   type DatabaseClient,
 } from "./db/client.js";
 import { loadConfig, type Config } from "./config.js";
+import { RefreshTracker } from "./recommendations/refresh-tracker.js";
 import { createLogger, type Logger } from "./logger.js";
 
 export interface RunningServer {
@@ -21,9 +22,11 @@ export function startServer(
   logger: Logger,
   prisma?: DatabaseClient,
 ): RunningServer {
+  const refreshTracker = new RefreshTracker();
   const app = createApp({
     logger,
     config,
+    refreshTracker,
     ...(prisma ? { prisma } : {}),
   });
   const server = app.listen(config.PORT, config.HOST, (error?: Error) => {
@@ -44,15 +47,18 @@ export function startServer(
 
   let closePromise: Promise<void> | undefined;
   const close = () => {
-    closePromise ??= new Promise<void>((resolve, reject) => {
-      server.close((error) => {
-        if (error) {
-          reject(error);
-          return;
-        }
-        resolve();
+    closePromise ??= (async () => {
+      await new Promise<void>((resolve, reject) => {
+        server.close((error) => {
+          if (error) {
+            reject(error);
+            return;
+          }
+          resolve();
+        });
       });
-    });
+      await refreshTracker.drain();
+    })();
     return closePromise;
   };
 
