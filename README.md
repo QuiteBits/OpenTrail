@@ -64,6 +64,8 @@ Available scripts (run from `server/`):
 | `npm start` | Run the compiled production build |
 | `npm run typecheck` | Strict TypeScript check (sources and tests) |
 | `npm test` | Run the test suite (Vitest + Supertest) |
+| `npm run format` / `npm run format:check` | Format sources/tests with Prettier / verify formatting |
+| `npm run lint` | ESLint over sources and tests |
 | `npm run db:generate` | Generate the Prisma client |
 | `npm run db:migrate` | Create and apply a development migration |
 | `npm run db:deploy` | Apply migrations to a database (deployment) |
@@ -158,6 +160,8 @@ TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/opentrail_test npm test
 ```
 
 Include credentials in the URLs exactly as your local PostgreSQL requires them; the test setup truncates only the tables it migrated into that database.
+
+CI (`.github/workflows/backend.yml`) runs on pull requests and pushes to `main` that touch `server/`: it installs from the lockfile, checks formatting and lint, typechecks, applies migrations to an isolated PostgreSQL service database, runs the full test suite against it, builds, and smoke-tests the production build's `/health` endpoint. No production credentials are required or printed. The same sequence locally is `npm run format:check && npm run lint && npm run typecheck && npm run db:deploy && npm test && npm run build` with the test-database variables above set.
 
 Prisma is pinned to the 6.x line for this foundation. Upgrading to the current major is a separate, deliberate change; note the Prisma CLI's own transitive advisories do not affect the runtime client.
 
