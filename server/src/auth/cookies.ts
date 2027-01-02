@@ -1,6 +1,13 @@
 export const sessionCookieName = "opentrail_session";
 export const oauthStateCookieName = "opentrail_oauth_state";
 
+export type CookieSameSite = "Lax" | "None" | "Strict";
+
+export interface CookieOptions {
+  secure: boolean;
+  sameSite: CookieSameSite;
+}
+
 export function parseCookies(header: string | undefined): Map<string, string> {
   const cookies = new Map<string, string>();
   if (!header) {
@@ -31,16 +38,19 @@ export function getSessionToken(
   return parseCookies(header).get(sessionCookieName);
 }
 
-export function serializeSessionCookie(
-  token: string,
-  options: { secure: boolean; maxAgeSeconds: number },
+function buildCookie(
+  name: string,
+  value: string,
+  path: string,
+  maxAgeSeconds: number,
+  options: CookieOptions,
 ): string {
   const parts = [
-    `${sessionCookieName}=${encodeURIComponent(token)}`,
+    `${name}=${encodeURIComponent(value)}`,
     "HttpOnly",
-    "Path=/",
-    "SameSite=Lax",
-    `Max-Age=${Math.max(0, Math.floor(options.maxAgeSeconds))}`,
+    `Path=${path}`,
+    `SameSite=${options.sameSite}`,
+    `Max-Age=${Math.max(0, Math.floor(maxAgeSeconds))}`,
   ];
   if (options.secure) {
     parts.push("Secure");
@@ -48,10 +58,17 @@ export function serializeSessionCookie(
   return parts.join("; ");
 }
 
-export function serializeClearedSessionCookie(options: {
-  secure: boolean;
-}): string {
-  return serializeSessionCookie("", { ...options, maxAgeSeconds: 0 });
+export function serializeSessionCookie(
+  token: string,
+  options: CookieOptions & { maxAgeSeconds: number },
+): string {
+  return buildCookie(sessionCookieName, token, "/", options.maxAgeSeconds, options);
+}
+
+export function serializeClearedSessionCookie(
+  options: CookieOptions,
+): string {
+  return buildCookie(sessionCookieName, "", "/", 0, options);
 }
 
 export function getOAuthStateCookieValue(
@@ -62,33 +79,25 @@ export function getOAuthStateCookieValue(
 
 export function serializeOAuthStateCookie(
   state: string,
-  options: { secure: boolean },
+  options: CookieOptions,
 ): string {
-  const parts = [
-    `${oauthStateCookieName}=${encodeURIComponent(state)}`,
-    "HttpOnly",
-    "Path=/api/v1/auth/github/callback",
-    "SameSite=Lax",
-    "Max-Age=600",
-  ];
-  if (options.secure) {
-    parts.push("Secure");
-  }
-  return parts.join("; ");
+  return buildCookie(
+    oauthStateCookieName,
+    state,
+    "/api/v1/auth/github/callback",
+    600,
+    options,
+  );
 }
 
-export function serializeClearedOAuthStateCookie(options: {
-  secure: boolean;
-}): string {
-  const parts = [
-    `${oauthStateCookieName}=`,
-    "HttpOnly",
-    "Path=/api/v1/auth/github/callback",
-    "SameSite=Lax",
-    "Max-Age=0",
-  ];
-  if (options.secure) {
-    parts.push("Secure");
-  }
-  return parts.join("; ");
+export function serializeClearedOAuthStateCookie(
+  options: CookieOptions,
+): string {
+  return buildCookie(
+    oauthStateCookieName,
+    "",
+    "/api/v1/auth/github/callback",
+    0,
+    options,
+  );
 }

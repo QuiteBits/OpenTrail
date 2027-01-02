@@ -36,6 +36,7 @@ const envSchema = z.object({
     .optional(),
   SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   SESSION_COOKIE_SECURE: z.enum(["true", "false"]).optional(),
+  SESSION_COOKIE_SAMESITE: z.enum(["lax", "none", "strict"]).optional(),
   CORS_ALLOWED_ORIGINS: z.string().min(1).optional(),
 });
 
