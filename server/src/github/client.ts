@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export interface GithubRepositoryData {
   githubId: bigint;
+  isPrivate: boolean;
   fullName: string;
   htmlUrl: string;
   description: string | null;
@@ -71,6 +72,7 @@ const repositorySchema = z.object({
   has_issues: z.boolean(),
   fork: z.boolean(),
   archived: z.boolean(),
+  private: z.boolean().optional(),
   topics: z.array(z.string()).optional(),
 });
 
@@ -79,6 +81,7 @@ type RepositoryPayload = z.infer<typeof repositorySchema>;
 function toRepositoryData(payload: RepositoryPayload): GithubRepositoryData {
   return {
     githubId: BigInt(payload.id),
+    isPrivate: payload.private ?? false,
     fullName: payload.full_name,
     htmlUrl: payload.html_url,
     description: payload.description ?? null,
@@ -217,11 +220,22 @@ export class HttpGithubClient implements GithubClient {
       if (response.ok) {
         try {
           return await response.json();
-        } catch {
-          throw new GithubApiError(
-            "invalid_response",
-            "GitHub returned a non-JSON response",
+        } catch (error) {
+          if (error instanceof SyntaxError) {
+            throw new GithubApiError(
+              "invalid_response",
+              "GitHub returned a non-JSON response",
+            );
+          }
+          lastError = new GithubApiError(
+            "network_error",
+            "GitHub response body could not be read",
           );
+          if (attempt < this.maxRetries) {
+            await this.sleepFn(this.baseRetryDelayMs * 2 ** attempt);
+            continue;
+          }
+          throw lastError;
         }
       }
 

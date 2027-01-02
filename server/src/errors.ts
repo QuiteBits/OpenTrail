@@ -98,6 +98,19 @@ export function createErrorHandler(logger: Logger) {
       return;
     }
     const requestId = getRequestId(req);
+    if (err instanceof URIError) {
+      logger.warn({ requestId }, "malformed percent-encoded request target");
+      res
+        .status(400)
+        .json(
+          errorBody(
+            "validation_failed",
+            "Invalid request parameters",
+            requestId,
+          ),
+        );
+      return;
+    }
     const bodyParserError = getBodyParserError(err);
     if (bodyParserError) {
       logger.warn(

@@ -7,9 +7,9 @@ import {
 import type { Logger } from "../logger.js";
 
 export const defaultDiscoveryQueries = [
-  "stars:>=100 archived:false",
-  "topic:beginner-friendly stars:>=20",
-  "topic:good-first-issue stars:>=20",
+  "stars:>=100 archived:false is:public",
+  "topic:beginner-friendly stars:>=20 is:public",
+  "topic:good-first-issue stars:>=20 is:public",
 ] as const;
 
 export interface IngestionOptions {
@@ -198,6 +198,13 @@ export class GithubIngestionService {
           break;
         }
         for (const item of pageItems.items) {
+          if (item.isPrivate) {
+            this.logger.warn(
+              { githubId: item.githubId.toString() },
+              "skipping private repository returned by GitHub search",
+            );
+            continue;
+          }
           if (
             summary.scanned >= maxRepositories ||
             scannedForQuery >= perQueryCap

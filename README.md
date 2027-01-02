@@ -80,6 +80,22 @@ npm run ingest:prod   # compiled build
 
 It searches GitHub with the documented discovery queries in `server/src/ingestion/service.ts` (star/topic criteria, bounded pages and repository count per run), then upserts each repository by GitHub's stable numeric ID with its languages, normalized topics, star/fork/issue counts, archived/fork flags, a sync timestamp, and observed `good first issue` / `help wanted` label signals (with observation time). Transient failures retry with bounded backoff (honoring `Retry-After`); rate-limit exhaustion stops the run cleanly; per-repository failures are recorded on the row (`syncError`) without aborting the sync. Set `GITHUB_TOKEN` to raise GitHub API limits — public ingestion works without one. The background-worker wiring that runs this on a schedule arrives with the pg-boss issue.
 
+### Project discovery API
+
+`GET /api/v1/projects` serves the locally stored catalogue (never GitHub synchronously) and `GET /api/v1/projects/:id` returns one project. Archived repositories are excluded from listings. Query parameters (all validated; invalid values return `400 validation_failed`):
+
+| Parameter | Meaning |
+|---|---|
+| `page`, `pageSize` | 1-based page (default 1) and page size (default 20, max 50) |
+| `language` | Primary language, case-insensitive exact match |
+| `topic` | Topic tag, case-insensitive exact match |
+| `search` | Case-insensitive substring match over full name and description |
+| `minStars` | Minimum star count |
+| `goodFirstIssue` | `true`/`false` filter on the observed good-first-issue label signal |
+| `sort` | `stars_desc` (default), `stars_asc`, `updated_desc`, or `name_asc`; ties break deterministically |
+
+List responses use the envelope `{items, page, pageSize, total, totalPages}` with an explicit DTO per project (including language byte counts and sorted topics, excluding internal sync fields); the detail endpoint returns `{project}` with the same DTO. Unknown project IDs return `404 project_not_found`; malformed IDs return `400`.
+
 ### Database
 
 PostgreSQL is the only durable database (Neon in production). The Prisma schema in [`server/prisma/schema.prisma`](server/prisma/schema.prisma) models users (by stable GitHub numeric ID), user preferences, repositories (by stable GitHub numeric ID) with their languages and topics, bookmarks (unique per user/repository), and recommendation runs/results. No queue tables exist in this schema; pg-boss will own its schema in a later issue.
