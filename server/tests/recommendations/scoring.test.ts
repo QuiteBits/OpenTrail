@@ -54,6 +54,19 @@ describe("scoreRepositories", () => {
     expect(scored[0]?.repositoryId).toBe(friendly.id);
     expect(scored[0]?.score).toBeGreaterThan(scored[1]?.score ?? 0);
     expect(scored[0]?.reasons.join(" ")).toContain("good for first-time");
+    expect(scored[0]?.reasons.join(" ")).toContain(
+      "Defines a help-wanted label",
+    );
+  });
+
+  it("explains the lowest star tier", () => {
+    const scored = scoreRepositories(
+      [repo({ stars: 50 })],
+      { languages: [], topics: [], experienceLevel: null },
+      { now, limit: 20 },
+    );
+    expect(scored[0]?.score).toBe(5);
+    expect(scored[0]?.reasons).toEqual(["Growing project (50 stars)"]);
   });
 
   it("excludes archived and fork repositories", () => {

@@ -104,7 +104,7 @@ export function scoreRepositories(
       }
       if (repository.hasHelpWantedLabel) {
         score += RECOMMENDATION_WEIGHTS.beginnerHelpWanted;
-        reasons.push("Has help-wanted issues");
+        reasons.push("Defines a help-wanted label");
       }
       if (repository.hasIssues) {
         score += RECOMMENDATION_WEIGHTS.beginnerHasIssues;
@@ -117,7 +117,7 @@ export function scoreRepositories(
       }
       if (repository.hasHelpWantedLabel) {
         score += RECOMMENDATION_WEIGHTS.intermediateHelpWanted;
-        reasons.push("Has help-wanted issues");
+        reasons.push("Defines a help-wanted label");
       }
     }
 
@@ -134,6 +134,7 @@ export function scoreRepositories(
       reasons.push(`Popular project (${repository.stars} stars)`);
     } else if (repository.stars >= 10) {
       score += RECOMMENDATION_WEIGHTS.starsAnchorTier;
+      reasons.push(`Growing project (${repository.stars} stars)`);
     }
 
     scored.push({

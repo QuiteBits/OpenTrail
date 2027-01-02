@@ -176,6 +176,28 @@ describeDb("github ingestion service (integration)", () => {
     expect(failed?.syncError).toContain("boom");
   });
 
+  it("records an observed archive transition even when enrichment fails", async () => {
+    const storedRepo = await prisma!.repository.create({
+      data: {
+        githubId: 777001n,
+        fullName: "owner/project-one",
+        htmlUrl: "https://github.com/owner/project-one",
+        archived: false,
+        lastSyncedAt: new Date(Date.now() - 48 * 60 * 60 * 1000),
+      },
+    });
+    fake.repos = [repoData({ archived: true })];
+    fake.failLanguagesFor.add("owner/project-one");
+
+    const summary = await service.sync({ queries: ["q"] });
+    expect(summary.failed).toBe(1);
+    const stored = await prisma!.repository.findUnique({
+      where: { id: storedRepo.id },
+    });
+    expect(stored?.archived).toBe(true);
+    expect(stored?.syncError).toContain("boom");
+  });
+
   it("persists a failure stub for a brand-new repository whose enrichment fails", async () => {
     fake.failLanguagesFor.add("owner/project-one");
     const summary = await service.sync({ queries: ["q"] });

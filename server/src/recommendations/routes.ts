@@ -4,6 +4,7 @@ import type { SessionService } from "../auth/sessions.js";
 import type { DatabaseClient } from "../db/client.js";
 import { AppError } from "../errors.js";
 import type { Logger } from "../logger.js";
+import { RefreshTracker } from "./refresh-tracker.js";
 import {
   createPendingRecommendationRun,
   getLatestRecommendations,
@@ -20,6 +21,7 @@ export interface RecommendationsRouterDeps {
   sessions?: SessionService;
   logger: Logger;
   processRefresh?: RecommendationRefreshProcessor;
+  refreshTracker?: RefreshTracker;
 }
 
 function databaseNotConfigured(): AppError {
@@ -32,6 +34,7 @@ function databaseNotConfigured(): AppError {
 
 export function createRecommendationsRouter(deps: RecommendationsRouterDeps) {
   const router = Router();
+  const tracker = deps.refreshTracker ?? new RefreshTracker();
   router.use(requireAuth(deps.sessions));
 
   const processRefresh: RecommendationRefreshProcessor =
@@ -63,7 +66,9 @@ export function createRecommendationsRouter(deps: RecommendationsRouterDeps) {
       const userId = req.user!.id;
       const run = await createPendingRecommendationRun(deps.prisma, userId);
       setImmediate(() => {
-        processRefresh(userId, run.id).catch((error: unknown) => {
+        const processing = processRefresh(userId, run.id);
+        tracker.track(processing);
+        processing.catch((error: unknown) => {
           deps.logger.error(
             { err: error, runId: run.id, userId },
             "recommendation refresh failed",

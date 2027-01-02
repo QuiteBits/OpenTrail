@@ -131,6 +131,39 @@ describeDb("recommendations (integration)", () => {
     expect(stored?.status).toBe("PENDING");
   });
 
+  it("drains an accepted refresh during server close", async () => {
+    const { startServer } = await import("../../src/server.js");
+    const { cookie } = await seedUser();
+    await seedRepository(21n);
+    const running = startServer(
+      loadConfig({ HOST: "127.0.0.1", PORT: "0", NODE_ENV: "test" }),
+      createLogger("silent"),
+      prisma!,
+    );
+    try {
+      await new Promise<void>((resolve) => {
+        if (running.server.listening) {
+          resolve();
+          return;
+        }
+        running.server.once("listening", resolve);
+      });
+      const res = await fetch(
+        `http://127.0.0.1:${running.port}/api/v1/recommendations/refresh`,
+        { method: "POST", headers: { Cookie: cookie } },
+      );
+      expect(res.status).toBe(202);
+      const body = (await res.json()) as { runId: string };
+      await running.close();
+      const run = await prisma!.recommendationRun.findUnique({
+        where: { id: body.runId },
+      });
+      expect(run?.status).toBe("COMPLETED");
+    } finally {
+      await running.close().catch(() => undefined);
+    }
+  });
+
   it("requires authentication and reports an empty state before any run", async () => {
     const { cookie } = await seedUser();
     const application = createApp({

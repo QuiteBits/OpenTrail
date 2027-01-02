@@ -9,6 +9,7 @@ import {
   createRecommendationsRouter,
   type RecommendationRefreshProcessor,
 } from "./recommendations/routes.js";
+import { RefreshTracker } from "./recommendations/refresh-tracker.js";
 import { SessionService } from "./auth/sessions.js";
 import type { GithubOAuthClient } from "./auth/github.js";
 import type { Config } from "./config.js";
@@ -26,6 +27,11 @@ export interface AppDeps {
   config?: Config;
   githubClient?: GithubOAuthClient;
   processRecommendationRefresh?: RecommendationRefreshProcessor;
+  refreshTracker?: RefreshTracker;
+}
+
+export function createRefreshTracker(): RefreshTracker {
+  return new RefreshTracker();
 }
 
 export function createApp(deps: AppDeps) {
@@ -101,6 +107,7 @@ export function createApp(deps: AppDeps) {
       ...(deps.processRecommendationRefresh
         ? { processRefresh: deps.processRecommendationRefresh }
         : {}),
+      refreshTracker: deps.refreshTracker ?? new RefreshTracker(),
     }),
   );
 
