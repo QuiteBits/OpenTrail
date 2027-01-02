@@ -3,6 +3,8 @@ import express from "express";
 import pino from "pino";
 import { pinoHttp } from "pino-http";
 import { createAuthRouter } from "./auth/routes.js";
+import { createBookmarksRouter } from "./bookmarks/routes.js";
+import { createPreferencesRouter } from "./preferences/routes.js";
 import { SessionService } from "./auth/sessions.js";
 import type { GithubOAuthClient } from "./auth/github.js";
 import type { Config } from "./config.js";
@@ -77,6 +79,14 @@ export function createApp(deps: AppDeps) {
   );
   app.use("/api/v1/users", createUsersRouter(sessions));
   app.use("/api/v1/projects", createProjectsRouter(deps.prisma));
+  app.use(
+    "/api/v1/preferences",
+    createPreferencesRouter(deps.prisma, sessions),
+  );
+  app.use(
+    "/api/v1/bookmarks",
+    createBookmarksRouter(deps.prisma, sessions),
+  );
 
   app.use(createNotFoundHandler());
   app.use(createErrorHandler(deps.logger));

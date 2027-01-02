@@ -25,11 +25,14 @@ const envSchema = z.object({
   GITHUB_TOKEN: z.string().min(1).optional(),
   APP_BASE_URL: z
     .string()
-    .refine(
-      (value) =>
-        value.startsWith("https://") || value.startsWith("http://"),
-      "must be an http(s) URL",
-    )
+    .refine((value) => {
+      try {
+        const url = new URL(value);
+        return url.protocol === "http:" || url.protocol === "https:";
+      } catch {
+        return false;
+      }
+    }, "must be a valid http(s) URL")
     .optional(),
   SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   SESSION_COOKIE_SECURE: z.enum(["true", "false"]).optional(),

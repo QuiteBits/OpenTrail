@@ -106,7 +106,7 @@ model RepositoryLanguage {
   repositoryId String     @db.Uuid
   repository   Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
   language     String
-  bytes        Int
+  bytes        BigInt
 
   @@unique([repositoryId, language])
   @@index([language])

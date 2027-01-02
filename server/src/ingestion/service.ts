@@ -27,6 +27,8 @@ export interface IngestionSummary {
   stoppedReason?: string;
 }
 
+export const syncFreshnessMs = 24 * 60 * 60 * 1000;
+
 const defaultPerPage = 50;
 const defaultMaxPagesPerQuery = 2;
 const defaultMaxRepositories = 100;
@@ -104,7 +106,7 @@ export class GithubIngestionService {
           data: [...languages.entries()].map(([language, bytes]) => ({
             repositoryId: repository.id,
             language,
-            bytes,
+            bytes: BigInt(bytes),
           })),
           skipDuplicates: true,
         });
@@ -127,7 +129,7 @@ export class GithubIngestionService {
   }
 
   private async recordFailure(
-    githubId: bigint,
+    item: GithubRepositoryData,
     error: unknown,
   ): Promise<void> {
     const message =
@@ -135,13 +137,42 @@ export class GithubIngestionService {
         ? error.message.slice(0, 500)
         : "Unknown ingestion error";
     this.logger.warn(
-      { githubId: githubId.toString(), err: message },
+      { githubId: item.githubId.toString(), err: message },
       "repository ingestion failed",
     );
-    await this.prisma.repository.updateMany({
-      where: { githubId },
+    const updated = await this.prisma.repository.updateMany({
+      where: { githubId: item.githubId },
       data: { syncError: message },
     });
+    if (updated.count === 0) {
+      await this.prisma.repository.create({
+        data: {
+          githubId: item.githubId,
+          fullName: item.fullName,
+          htmlUrl: item.htmlUrl,
+          description: item.description,
+          language: item.language,
+          stars: item.stars,
+          forks: item.forks,
+          openIssues: item.openIssues,
+          hasIssues: item.hasIssues,
+          isFork: item.isFork,
+          archived: item.archived,
+          syncError: message,
+        },
+      });
+    }
+  }
+
+  private async isFreshlySynced(githubId: bigint): Promise<boolean> {
+    const existing = await this.prisma.repository.findUnique({
+      where: { githubId },
+      select: { lastSyncedAt: true },
+    });
+    if (!existing?.lastSyncedAt) {
+      return false;
+    }
+    return Date.now() - existing.lastSyncedAt.getTime() < syncFreshnessMs;
   }
 
   async sync(options: IngestionOptions = {}): Promise<IngestionSummary> {
@@ -213,6 +244,9 @@ export class GithubIngestionService {
           }
           summary.scanned++;
           scannedForQuery++;
+          if (await this.isFreshlySynced(item.githubId)) {
+            continue;
+          }
           try {
             const outcome = await this.upsertRepository(item);
             if (outcome === "created") {
@@ -226,7 +260,7 @@ export class GithubIngestionService {
               error.code === "rate_limited"
             ) {
               summary.failed++;
-              await this.recordFailure(item.githubId, error);
+              await this.recordFailure(item, error);
               summary.stoppedReason = "rate_limited";
               this.logger.warn(
                 "ingestion stopped: GitHub rate limit reached",
@@ -234,7 +268,7 @@ export class GithubIngestionService {
               return summary;
             }
             summary.failed++;
-            await this.recordFailure(item.githubId, error);
+            await this.recordFailure(item, error);
           }
         }
         if (pageItems.items.length < perPage) {

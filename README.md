@@ -96,6 +96,18 @@ It searches GitHub with the documented discovery queries in `server/src/ingestio
 
 List responses use the envelope `{items, page, pageSize, total, totalPages}` with an explicit DTO per project (including language byte counts and sorted topics, excluding internal sync fields); the detail endpoint returns `{project}` with the same DTO. Unknown project IDs return `404 project_not_found`; malformed IDs return `400`.
 
+### Preferences and bookmarks
+
+Authenticated routes (see [Authentication](#authentication)); unauthenticated requests return `401 unauthenticated`.
+
+- `GET /api/v1/preferences` — `{preferences:{userId, languages, topics, experienceLevel}}`; defaults are empty lists and `null` before anything is saved.
+- `PATCH /api/v1/preferences` — partial update of `languages` (max 20, trimmed, de-duplicated case-insensitively), `topics` (max 20, trimmed, lowercased, de-duplicated), and `experienceLevel` (`BEGINNER`/`INTERMEDIATE`/`ADVANCED`, or `null` to clear). Absent fields are unchanged. Invalid values return `400 validation_failed`.
+- `POST /api/v1/bookmarks` with `{repositoryId}` — `201` with the bookmark; unknown project `404 project_not_found`; duplicate `409 bookmark_exists`.
+- `GET /api/v1/bookmarks?page&pageSize` — the caller's bookmarks, newest first, each with its project DTO.
+- `DELETE /api/v1/bookmarks/:repositoryId` — `204`; a bookmark that is missing or belongs to another user returns `404 bookmark_not_found` (ownership is never leaked).
+
+All operations are strongly consistent in PostgreSQL; the unique `(userId, repositoryId)` constraint backstops duplicate handling.
+
 ### Database
 
 PostgreSQL is the only durable database (Neon in production). The Prisma schema in [`server/prisma/schema.prisma`](server/prisma/schema.prisma) models users (by stable GitHub numeric ID), user preferences, repositories (by stable GitHub numeric ID) with their languages and topics, bookmarks (unique per user/repository), and recommendation runs/results. No queue tables exist in this schema; pg-boss will own its schema in a later issue.

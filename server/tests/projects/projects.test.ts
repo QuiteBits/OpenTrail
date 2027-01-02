@@ -49,6 +49,7 @@ async function seed() {
       description: "Backend toolkit",
       language: "Go",
       stars: 500,
+      lastSyncedAt: new Date(),
       topics: { create: [{ topic: "backend" }] },
     },
   });
@@ -212,6 +213,22 @@ describeDb("project discovery api (integration)", () => {
       .get("/api/v1/projects/%E0%A4%A")
       .expect(400);
     expect(badEncoding.body.error.code).toBe("validation_failed");
+
+    const neverSynced = await prisma!.repository.create({
+      data: {
+        githubId: 1009n,
+        fullName: "owner/never-synced",
+        htmlUrl: "https://github.com/owner/never-synced",
+        syncError: "previous failure",
+      },
+    });
+    await request(application)
+      .get(`/api/v1/projects/${neverSynced.id}`)
+      .expect(404);
+    const list = await request(application)
+      .get("/api/v1/projects")
+      .expect(200);
+    expect(list.body.total).toBe(2);
   });
 
   it("treats percent signs literally in search and rejects NUL characters", async () => {
@@ -233,6 +250,7 @@ describeDb("project discovery api (integration)", () => {
         fullName: "owner/ml",
         htmlUrl: "https://github.com/owner/ml",
         language: "Python",
+        lastSyncedAt: new Date(),
         topics: { create: [{ topic: "machine_learning" }] },
       },
     });
