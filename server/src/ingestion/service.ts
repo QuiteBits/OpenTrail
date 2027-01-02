@@ -237,6 +237,13 @@ export class GithubIngestionService {
               { githubId: item.githubId.toString() },
               "skipping private repository returned by GitHub search",
             );
+            await this.prisma.repository.updateMany({
+              where: { githubId: item.githubId },
+              data: {
+                archived: true,
+                syncError: "Repository is private or unavailable",
+              },
+            });
             continue;
           }
           if (

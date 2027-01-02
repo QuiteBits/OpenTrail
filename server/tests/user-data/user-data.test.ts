@@ -280,6 +280,7 @@ describeDb("preferences and bookmarks (integration)", () => {
       .set("Cookie", second.cookie)
       .expect(200);
     expect(secondList.body.total).toBe(0);
+    expect(secondList.body.items).toEqual([]);
 
     await request(application)
       .delete(`/api/v1/bookmarks/${repository.id}`)

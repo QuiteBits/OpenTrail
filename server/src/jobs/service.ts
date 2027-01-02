@@ -125,7 +125,7 @@ export class JobService {
     userId: string,
     runId: string,
   ): Promise<void> {
-    for (let attempt = 0; attempt < 5; attempt++) {
+    for (let attempt = 0; attempt < 20; attempt++) {
       const run = await this.prisma.recommendationRun.findFirst({
         where: { id: runId, userId },
       });

@@ -242,6 +242,25 @@ describeDb("github ingestion service (integration)", () => {
     expect(summary.updated).toBe(0);
   });
 
+  it("invalidates a previously synced repository that search now returns as private", async () => {
+    const storedRepo = await prisma!.repository.create({
+      data: {
+        githubId: 777001n,
+        fullName: "owner/project-one",
+        htmlUrl: "https://github.com/owner/project-one",
+        archived: false,
+        lastSyncedAt: new Date(),
+      },
+    });
+    fake.repos = [repoData({ isPrivate: true })];
+    const summary = await service.sync({ queries: ["q"] });
+    expect(summary.scanned).toBe(0);
+    const stored = await prisma!.repository.findUnique({
+      where: { id: storedRepo.id },
+    });
+    expect(stored?.archived).toBe(true);
+  });
+
   it("never stores private repositories returned by search", async () => {
     fake.repos = [
       repoData({ isPrivate: true }),
