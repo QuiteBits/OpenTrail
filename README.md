@@ -43,7 +43,7 @@ The sequence may change as implementation uncovers technical constraints. The ar
 
 ## Development setup
 
-The backend lives in [`server/`](server/) (Node.js `^22.12.0 || ^24.0.0 || >=26.0.0`, TypeScript, Express 5). The API starts and `GET /health` responds without any database connection; PostgreSQL (via Prisma) is only contacted when database-backed features use it (see [Database](#database)).
+The backend lives in [`server/`](server/) (Node.js `^22.12.0 || ^24.0.0 || >=26.0.0`, TypeScript, Express 5). With no database variables set, the API starts and `GET /health` responds without any database connection. When `DATABASE_URL`/`DIRECT_URL` are configured, startup also connects pg-boss workers to PostgreSQL before serving HTTP (see [Background jobs](#background-jobs-pg-boss)); database-backed features use Prisma thereafter.
 
 ```bash
 cd server
@@ -51,6 +51,8 @@ npm install
 cp .env.example .env   # safe placeholder values; edit locally as needed
 npm run dev            # development server with reload (tsx watch)
 ```
+
+Note: `.env.example` contains placeholder `DATABASE_URL`/`DIRECT_URL` values. Copying it verbatim activates database startup against an unreachable placeholder host, so the setup above will not serve `/health` until you either point both variables at a reachable PostgreSQL or remove/comment them out for database-free startup.
 
 Available scripts (run from `server/`):
 
@@ -78,7 +80,7 @@ npm run ingest        # development (tsx)
 npm run ingest:prod   # compiled build
 ```
 
-It searches GitHub with the documented discovery queries in `server/src/ingestion/service.ts` (star/topic criteria, bounded pages and repository count per run), then upserts each repository by GitHub's stable numeric ID with its languages, normalized topics, star/fork/issue counts, archived/fork flags, a sync timestamp, and observed `good first issue` / `help wanted` label signals (with observation time). Transient failures retry with bounded backoff (honoring `Retry-After`); rate-limit exhaustion stops the run cleanly; per-repository failures are recorded on the row (`syncError`) without aborting the sync. Set `GITHUB_TOKEN` to raise GitHub API limits — public ingestion works without one. The background-worker wiring that runs this on a schedule arrives with the pg-boss issue.
+It searches GitHub with the documented discovery queries in `server/src/ingestion/service.ts` (star/topic criteria, bounded pages and repository count per run), then upserts each repository by GitHub's stable numeric ID with its languages, normalized topics, star/fork/issue counts, archived/fork flags, a sync timestamp, and observed `good first issue` / `help wanted` label signals (with observation time). Transient failures retry with bounded backoff (honoring `Retry-After`); rate-limit exhaustion stops the run cleanly; per-repository failures are recorded on the row (`syncError`) without aborting the sync. Set `GITHUB_TOKEN` to raise GitHub API limits — public ingestion works without one. When workers are running, a pg-boss schedule registers a daily ingestion run (06:00 UTC); `repository-sync` jobs are enqueued through `JobService` (used by tests and future administrative triggers) and have no automatic producer yet.
 
 ### Project discovery API
 

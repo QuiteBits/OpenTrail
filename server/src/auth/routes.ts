@@ -1,6 +1,6 @@
 import { Router } from "express";
 import type { Config } from "../config.js";
-import { ConfigError } from "../config.js";
+import { ConfigError, parseCorsAllowedOrigins } from "../config.js";
 import type { DatabaseClient } from "../db/client.js";
 import { AppError } from "../errors.js";
 import type { Logger } from "../logger.js";
@@ -190,6 +190,29 @@ export function createAuthRouter(deps: AuthRouterDeps) {
 
   router.post("/logout", async (req, res, next) => {
     try {
+      const allowedOrigins = parseCorsAllowedOrigins(
+        deps.config?.CORS_ALLOWED_ORIGINS,
+      );
+      const origin = req.headers.origin;
+      if (
+        origin &&
+        allowedOrigins.length > 0 &&
+        !allowedOrigins.includes(origin)
+      ) {
+        throw new AppError(
+          403,
+          "csrf_rejected",
+          "Logout rejected for this origin",
+        );
+      }
+      const contentType = req.headers["content-type"] ?? "";
+      if (!contentType.includes("application/json")) {
+        throw new AppError(
+          400,
+          "validation_failed",
+          "Logout requires a JSON request body",
+        );
+      }
       const token = getSessionToken(req.headers.cookie);
       if (token && deps.sessions) {
         await deps.sessions.revokeToken(token);

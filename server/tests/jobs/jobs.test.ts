@@ -37,6 +37,7 @@ function repoData(overrides: Partial<GithubRepositoryData> = {}): GithubReposito
 class FakeGithubClient implements GithubClient {
   byId = repoData();
   failByIdTimes = 0;
+  byIdError: Error | undefined;
   byIdCalls = 0;
   searchCalls = 0;
 
@@ -47,6 +48,9 @@ class FakeGithubClient implements GithubClient {
 
   async getRepositoryById(): Promise<GithubRepositoryData> {
     this.byIdCalls++;
+    if (this.byIdError) {
+      throw this.byIdError;
+    }
     if (this.failByIdTimes > 0) {
       this.failByIdTimes--;
       throw new GithubApiError("http_error", "transient boom", 503);
@@ -73,6 +77,9 @@ let jobs: JobService | undefined;
 async function truncateAll() {
   await prisma!.$executeRawUnsafe(
     `TRUNCATE "Session", "OAuthLoginState", "RecommendationResult", "RecommendationRun", "Bookmark", "RepositoryTopic", "RepositoryLanguage", "UserPreferences", "Repository", "User" CASCADE`,
+  );
+  await prisma!.$executeRawUnsafe(
+    `DO $$ BEGIN IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'pgboss' AND table_name = 'job') THEN DELETE FROM pgboss.job; END IF; END $$`,
   );
 }
 
@@ -155,35 +162,70 @@ describeDb("pg-boss jobs (integration)", () => {
   });
 
   it("rolls back the job when the enqueue transaction rolls back", async () => {
-    const service = await startJobs();
-    const boss = (service as unknown as { boss: { send: never } }).boss;
-    void boss;
     const user = await prisma!.user.create({
       data: { githubId: 31338n, login: "rollback-user" },
     });
-    await expect(
-      prisma!.$transaction(async (tx) => {
-        const run = await tx.recommendationRun.create({
-          data: { userId: user.id, status: "PENDING" },
-        });
-        const bossClient = createBoss(testDatabaseUrl!);
-        await bossClient.start();
-        try {
-          await bossClient.send(
+    const bossClient = createBoss(testDatabaseUrl!);
+    await bossClient.start();
+    let sentJobId: string | null = null;
+    try {
+      await bossClient.createQueue("recommendation-refresh");
+      await expect(
+        prisma!.$transaction(async (tx) => {
+          const run = await tx.recommendationRun.create({
+            data: { userId: user.id, status: "PENDING" },
+          });
+          sentJobId = await bossClient.send(
             "recommendation-refresh",
             { userId: user.id, runId: run.id },
             { singletonKey: user.id, db: prismaTransactionDb(tx) },
           );
-        } finally {
-          await bossClient.stop({ graceful: true });
-        }
-        throw new Error("rollback");
-      }),
-    ).rejects.toThrow("rollback");
+          throw new Error("rollback");
+        }),
+      ).rejects.toThrow("rollback");
+    } finally {
+      await bossClient.stop({ graceful: true }).catch(() => undefined);
+    }
 
+    expect(sentJobId).not.toBeNull();
     expect(await prisma!.recommendationRun.count()).toBe(0);
-    await new Promise((resolve) => setTimeout(resolve, 2500));
-    expect(await prisma!.recommendationRun.count()).toBe(0);
+    const rows = await prisma!.$queryRaw<Array<{ count: number }>>`
+      SELECT count(*)::int AS count FROM pgboss.job WHERE id = CAST(${sentJobId} AS uuid)`;
+    expect(rows[0]?.count).toBe(0);
+  });
+
+  it("recovers an abandoned RUNNING run when its job is retried", async () => {
+    const service = await startJobs();
+    void service;
+    const user = await prisma!.user.create({
+      data: { githubId: 31340n, login: "abandoned-user" },
+    });
+    const run = await prisma!.recommendationRun.create({
+      data: {
+        userId: user.id,
+        status: "RUNNING",
+        startedAt: new Date(Date.now() - 60 * 60 * 1000),
+      },
+    });
+    const bossClient = createBoss(testDatabaseUrl!);
+    await bossClient.start();
+    try {
+      await bossClient.send("recommendation-refresh", {
+        userId: user.id,
+        runId: run.id,
+      });
+    } finally {
+      await bossClient.stop({ graceful: true }).catch(() => undefined);
+    }
+    await vi.waitFor(
+      async () => {
+        const stored = await prisma!.recommendationRun.findUnique({
+          where: { id: run.id },
+        });
+        expect(stored?.status).toBe("COMPLETED");
+      },
+      { timeout: 15000, interval: 250 },
+    );
   });
 
   it("syncs a repository through the repository-sync queue with retries", async () => {
@@ -212,6 +254,56 @@ describeDb("pg-boss jobs (integration)", () => {
       { timeout: 20000, interval: 250 },
     );
     expect(fake.byIdCalls).toBeGreaterThanOrEqual(2);
+  });
+
+  it("hides a repository that became private during sync", async () => {
+    const service = await startJobs();
+    const stored = await prisma!.repository.create({
+      data: {
+        githubId: 424200n,
+        fullName: "owner/syncme",
+        htmlUrl: "https://github.com/owner/syncme",
+        stars: 42,
+        lastSyncedAt: new Date(),
+      },
+    });
+    fake.byId = repoData({ isPrivate: true, stars: 999 });
+    await service.enqueueRepositorySync(stored.id);
+    await vi.waitFor(
+      async () => {
+        const row = await prisma!.repository.findUnique({
+          where: { id: stored.id },
+        });
+        expect(row?.archived).toBe(true);
+        expect(row?.stars).toBe(42);
+      },
+      { timeout: 15000, interval: 250 },
+    );
+  });
+
+  it("records and hides a repository that returns 404 during sync", async () => {
+    const service = await startJobs();
+    const stored = await prisma!.repository.create({
+      data: {
+        githubId: 424200n,
+        fullName: "owner/syncme",
+        htmlUrl: "https://github.com/owner/syncme",
+        stars: 42,
+        lastSyncedAt: new Date(),
+      },
+    });
+    fake.byIdError = new GithubApiError("http_error", "Not Found", 404);
+    await service.enqueueRepositorySync(stored.id);
+    await vi.waitFor(
+      async () => {
+        const row = await prisma!.repository.findUnique({
+          where: { id: stored.id },
+        });
+        expect(row?.archived).toBe(true);
+        expect(row?.syncError).toContain("Not Found");
+      },
+      { timeout: 20000, interval: 250 },
+    );
   });
 
   it("runs ingestion through the github-ingestion queue", async () => {

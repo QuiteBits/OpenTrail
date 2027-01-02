@@ -282,12 +282,41 @@ export class GithubIngestionService {
   async syncSingleRepository(
     githubId: bigint,
   ): Promise<"created" | "updated" | "skipped_private"> {
-    const data = await this.client.getRepositoryById(githubId);
+    let data;
+    try {
+      data = await this.client.getRepositoryById(githubId);
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message.slice(0, 500)
+          : "Unknown ingestion error";
+      const unavailable =
+        error instanceof GithubApiError && error.status === 404;
+      this.logger.warn(
+        { githubId: githubId.toString(), err: message },
+        "repository lookup failed during sync",
+      );
+      await this.prisma.repository.updateMany({
+        where: { githubId },
+        data: {
+          syncError: message,
+          ...(unavailable ? { archived: true } : {}),
+        },
+      });
+      throw error;
+    }
     if (data.isPrivate) {
       this.logger.warn(
         { githubId: githubId.toString() },
         "skipping private repository during sync",
       );
+      await this.prisma.repository.updateMany({
+        where: { githubId },
+        data: {
+          archived: true,
+          syncError: "Repository is private or unavailable",
+        },
+      });
       return "skipped_private";
     }
     try {

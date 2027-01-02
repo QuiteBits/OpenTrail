@@ -24,7 +24,10 @@ export interface JobServiceDeps {
   logger: Logger;
   queuePolicy?: QueuePolicyOptions;
   pollingIntervalSeconds?: number;
+  staleRunningMs?: number;
 }
+
+export const staleRunningMs = 15 * 60 * 1000;
 
 export class JobService {
   private readonly boss: PgBoss;
@@ -33,6 +36,7 @@ export class JobService {
   private readonly logger: Logger;
   private readonly queuePolicy: QueuePolicyOptions;
   private readonly pollingIntervalSeconds: number;
+  private readonly staleRunningMs: number;
   private stopped = false;
 
   constructor(deps: JobServiceDeps) {
@@ -42,6 +46,7 @@ export class JobService {
     this.logger = deps.logger;
     this.queuePolicy = deps.queuePolicy ?? defaultQueuePolicy;
     this.pollingIntervalSeconds = deps.pollingIntervalSeconds ?? 5;
+    this.staleRunningMs = deps.staleRunningMs ?? staleRunningMs;
   }
 
   private workOptions(concurrency: number) {
@@ -60,6 +65,15 @@ export class JobService {
     for (const name of Object.values(jobQueueNames)) {
       await this.boss.createQueue(name, this.queuePolicy);
     }
+
+    await this.boss
+      .schedule(jobQueueNames.githubIngestion, "0 6 * * *", {}, { tz: "UTC" })
+      .catch((error: unknown) => {
+        this.logger.warn(
+          { err: error },
+          "failed to register the daily ingestion schedule",
+        );
+      });
 
     await this.boss.work(
       jobQueueNames.githubIngestion,
@@ -130,6 +144,21 @@ export class JobService {
           data: { status: "PENDING", errorMessage: null },
         });
       }
+      if (run.status === "RUNNING") {
+        const abandoned =
+          run.startedAt !== null &&
+          Date.now() - run.startedAt.getTime() > this.staleRunningMs;
+        if (!abandoned) {
+          return;
+        }
+        const recovered = await this.prisma.recommendationRun.updateMany({
+          where: { id: runId, status: "RUNNING" },
+          data: { status: "PENDING", errorMessage: null },
+        });
+        if (recovered.count !== 1) {
+          return;
+        }
+      }
       await processRecommendationRun(this.prisma, userId, runId);
 
       const next = await this.prisma.recommendationRun.findFirst({
@@ -147,7 +176,7 @@ export class JobService {
     return this.boss.send(
       jobQueueNames.githubIngestion,
       {},
-      { singletonKey: "github-ingestion" },
+      { singletonKey: "github-ingestion", singletonSeconds: 300 },
     );
   }
 
@@ -155,7 +184,7 @@ export class JobService {
     return this.boss.send(
       jobQueueNames.repositorySync,
       { repositoryId },
-      { singletonKey: repositoryId },
+      { singletonKey: repositoryId, singletonSeconds: 120 },
     );
   }
 
@@ -168,23 +197,43 @@ export class JobService {
       const run = await tx.recommendationRun.create({
         data: { userId, status: "PENDING" },
       });
-      const jobId = await this.boss.send(
+      let jobId = await this.boss.send(
         jobQueueNames.recommendationRefresh,
         { userId, runId: run.id },
         {
           singletonKey: userId,
+          singletonSeconds: 60,
           db: prismaTransactionDb(tx),
         },
       );
+      if (jobId === null) {
+        const existing = await tx.recommendationRun.findFirst({
+          where: {
+            userId,
+            id: { not: run.id },
+            status: { in: ["PENDING", "RUNNING"] },
+          },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        });
+        if (existing) {
+          await tx.recommendationRun.delete({ where: { id: run.id } });
+          return { runId: existing.id, status: existing.status, jobId };
+        }
+        jobId = await this.boss.send(
+          jobQueueNames.recommendationRefresh,
+          { userId, runId: run.id },
+          { db: prismaTransactionDb(tx) },
+        );
+      }
       return { runId: run.id, status: run.status, jobId };
     });
   }
 
-  async stop(): Promise<void> {
+  async stop(timeoutMs = 7000): Promise<void> {
     if (this.stopped) {
       return;
     }
     this.stopped = true;
-    await this.boss.stop({ graceful: true });
+    await this.boss.stop({ graceful: true, timeout: timeoutMs });
   }
 }

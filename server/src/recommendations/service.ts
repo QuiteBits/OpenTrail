@@ -72,20 +72,19 @@ export async function processRecommendationRun(
 ): Promise<RecommendationRun> {
   const now = options.now ?? new Date();
   const limit = options.limit ?? defaultRecommendationLimit;
-  const run = await prisma.recommendationRun.findFirst({
-    where: { id: runId, userId },
-  });
-  if (!run) {
-    throw new Error("Recommendation run not found for user");
-  }
-  if (run.status !== "PENDING") {
-    return run;
-  }
-
-  await prisma.recommendationRun.update({
-    where: { id: runId },
+  const claimed = await prisma.recommendationRun.updateMany({
+    where: { id: runId, userId, status: "PENDING" },
     data: { status: "RUNNING", startedAt: now },
   });
+  if (claimed.count !== 1) {
+    const run = await prisma.recommendationRun.findFirst({
+      where: { id: runId, userId },
+    });
+    if (!run) {
+      throw new Error("Recommendation run not found for user");
+    }
+    return run;
+  }
 
   try {
     const preferences = await prisma.userPreferences.findUnique({
@@ -115,17 +114,23 @@ export async function processRecommendationRun(
           })),
         });
       }
-      return tx.recommendationRun.update({
-        where: { id: runId },
-        data: { status: "COMPLETED", completedAt: now, errorMessage: null },
+      const completedAt = options.now ?? new Date();
+      await tx.recommendationRun.updateMany({
+        where: { id: runId, status: "RUNNING" },
+        data: { status: "COMPLETED", completedAt, errorMessage: null },
       });
+      return tx.recommendationRun.findUniqueOrThrow({ where: { id: runId } });
     });
   } catch (error) {
     const message =
       error instanceof Error ? error.message.slice(0, 500) : "Unknown error";
-    await prisma.recommendationRun.update({
-      where: { id: runId },
-      data: { status: "FAILED", errorMessage: message, completedAt: now },
+    await prisma.recommendationRun.updateMany({
+      where: { id: runId, status: "RUNNING" },
+      data: {
+        status: "FAILED",
+        errorMessage: message,
+        completedAt: options.now ?? new Date(),
+      },
     });
     throw error;
   }

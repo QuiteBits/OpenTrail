@@ -36,7 +36,20 @@ const envSchema = z.object({
     .optional(),
   SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   SESSION_COOKIE_SECURE: z.enum(["true", "false"]).optional(),
+  CORS_ALLOWED_ORIGINS: z.string().min(1).optional(),
 });
+
+export function parseCorsAllowedOrigins(
+  value: string | undefined,
+): string[] {
+  if (!value) {
+    return [];
+  }
+  return value
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter((origin) => origin.length > 0);
+}
 
 export type Config = z.infer<typeof envSchema>;
 
