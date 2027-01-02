@@ -1,0 +1,80 @@
+import { Router } from "express";
+import { requireAuth } from "../auth/middleware.js";
+import type { SessionService } from "../auth/sessions.js";
+import type { DatabaseClient } from "../db/client.js";
+import { AppError } from "../errors.js";
+import type { Logger } from "../logger.js";
+import {
+  createPendingRecommendationRun,
+  getLatestRecommendations,
+  processRecommendationRun,
+} from "./service.js";
+
+export type RecommendationRefreshProcessor = (
+  userId: string,
+  runId: string,
+) => Promise<void>;
+
+export interface RecommendationsRouterDeps {
+  prisma?: DatabaseClient;
+  sessions?: SessionService;
+  logger: Logger;
+  processRefresh?: RecommendationRefreshProcessor;
+}
+
+function databaseNotConfigured(): AppError {
+  return new AppError(
+    503,
+    "database_not_configured",
+    "Recommendations are not available",
+  );
+}
+
+export function createRecommendationsRouter(deps: RecommendationsRouterDeps) {
+  const router = Router();
+  router.use(requireAuth(deps.sessions));
+
+  const processRefresh: RecommendationRefreshProcessor =
+    deps.processRefresh ??
+    (async (userId, runId) => {
+      if (!deps.prisma) {
+        return;
+      }
+      await processRecommendationRun(deps.prisma, userId, runId);
+    });
+
+  router.get("/", async (req, res, next) => {
+    try {
+      if (!deps.prisma) {
+        throw databaseNotConfigured();
+      }
+      const result = await getLatestRecommendations(deps.prisma, req.user!.id);
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post("/refresh", async (req, res, next) => {
+    try {
+      if (!deps.prisma) {
+        throw databaseNotConfigured();
+      }
+      const userId = req.user!.id;
+      const run = await createPendingRecommendationRun(deps.prisma, userId);
+      setImmediate(() => {
+        processRefresh(userId, run.id).catch((error: unknown) => {
+          deps.logger.error(
+            { err: error, runId: run.id, userId },
+            "recommendation refresh failed",
+          );
+        });
+      });
+      res.status(202).json({ runId: run.id, status: run.status });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  return router;
+}
