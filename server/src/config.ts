@@ -19,6 +19,20 @@ const envSchema = z.object({
     .default("info"),
   DATABASE_URL: postgresUrl.optional(),
   DIRECT_URL: postgresUrl.optional(),
+  GITHUB_CLIENT_ID: z.string().min(1).optional(),
+  GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
+  GITHUB_REDIRECT_URI: z.string().min(1).optional(),
+  GITHUB_TOKEN: z.string().min(1).optional(),
+  APP_BASE_URL: z
+    .string()
+    .refine(
+      (value) =>
+        value.startsWith("https://") || value.startsWith("http://"),
+      "must be an http(s) URL",
+    )
+    .optional(),
+  SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  SESSION_COOKIE_SECURE: z.enum(["true", "false"]).optional(),
 });
 
 export type Config = z.infer<typeof envSchema>;
