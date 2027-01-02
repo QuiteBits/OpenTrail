@@ -1,0 +1,137 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum ExperienceLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum RecommendationRunStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+model User {
+  id               String              @id @default(uuid()) @db.Uuid
+  githubId         BigInt              @unique
+  login            String
+  displayName      String?
+  avatarUrl        String?
+  githubSyncedAt   DateTime?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  preferences      UserPreferences?
+  bookmarks        Bookmark[]
+  recommendationRuns RecommendationRun[]
+
+  @@index([login])
+}
+
+model UserPreferences {
+  id              String           @id @default(uuid()) @db.Uuid
+  userId          String           @unique @db.Uuid
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  languages       String[]
+  topics          String[]
+  experienceLevel ExperienceLevel?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+}
+
+model Repository {
+  id             String              @id @default(uuid()) @db.Uuid
+  githubId       BigInt              @unique
+  fullName       String
+  htmlUrl        String
+  description    String?
+  language       String?
+  stars          Int                 @default(0)
+  forks          Int                 @default(0)
+  openIssues     Int                 @default(0)
+  hasIssues      Boolean             @default(true)
+  isFork         Boolean             @default(false)
+  archived       Boolean             @default(false)
+  lastSyncedAt   DateTime?
+  syncError      String?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  languages      RepositoryLanguage[]
+  topics         RepositoryTopic[]
+  bookmarks      Bookmark[]
+  recommendationResults RecommendationResult[]
+
+  @@index([language])
+  @@index([archived, stars])
+  @@index([lastSyncedAt])
+}
+
+model RepositoryLanguage {
+  repositoryId String     @db.Uuid
+  repository   Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  language     String
+  bytes        Int
+
+  @@unique([repositoryId, language])
+  @@index([language])
+}
+
+model RepositoryTopic {
+  repositoryId String     @db.Uuid
+  repository   Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  topic        String
+
+  @@unique([repositoryId, topic])
+  @@index([topic])
+}
+
+model Bookmark {
+  id           String     @id @default(uuid()) @db.Uuid
+  userId       String     @db.Uuid
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  repositoryId String     @db.Uuid
+  repository   Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+
+  @@unique([userId, repositoryId])
+  @@index([repositoryId])
+}
+
+model RecommendationRun {
+  id           String                  @id @default(uuid()) @db.Uuid
+  userId       String                  @db.Uuid
+  user         User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status       RecommendationRunStatus @default(PENDING)
+  errorMessage String?
+  startedAt    DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
+  results      RecommendationResult[]
+
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model RecommendationResult {
+  id           String            @id @default(uuid()) @db.Uuid
+  runId        String            @db.Uuid
+  run          RecommendationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  repositoryId String            @db.Uuid
+  repository   Repository        @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  rank         Int
+  score        Float
+  reasons      String[]
+  createdAt    DateTime          @default(now())
+
+  @@unique([runId, repositoryId])
+  @@index([runId, rank])
+}
