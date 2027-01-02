@@ -19,6 +19,7 @@ OpenTrail is in its early development stage. The initial backend architecture an
 | [Contributing guide](CONTRIBUTING.md) | How to report problems, propose changes, develop, test, and submit pull requests. |
 | [Code of Conduct](CODE_OF_CONDUCT.md) | Expectations for respectful participation. |
 | [Security policy](SECURITY.md) | How to report security vulnerabilities privately. |
+| [Deployment runbook](docs/deployment.md) | Zero-cost hosting setup: Neon, Render blueprint, migrations, OAuth/CORS configuration, rollback. |
 
 ## Contributing
 
@@ -173,7 +174,7 @@ Unknown routes return `404` and errors return JSON shaped as `{"error":{"code":"
 GitHub OAuth (authorization-code flow, `read:user` scope only) with database-backed sessions — no session state is kept on the server filesystem:
 
 - `GET /api/v1/auth/github` — begins login (stores a single-use, 10-minute OAuth `state` in the database and binds it to this browser with a short-lived `HttpOnly` cookie) and redirects to GitHub.
-- `GET /api/v1/auth/github/callback` — verifies state, exchanges the code server-side, upserts the local user by GitHub's stable numeric ID, sets an `HttpOnly` `SameSite=Lax` session cookie (`Secure` in production, or when `SESSION_COOKIE_SECURE=true`), then redirects to `APP_BASE_URL` if configured, otherwise returns the user as JSON.
+- `GET /api/v1/auth/github/callback` — verifies state, exchanges the code server-side, upserts the local user by GitHub's stable numeric ID, sets an `HttpOnly` session cookie (`SameSite=Lax` by default, configurable via `SESSION_COOKIE_SAMESITE`; `Secure` is always set in production and whenever `SameSite=None`), then redirects to `APP_BASE_URL` if configured, otherwise returns the user as JSON.
 - `GET /api/v1/users/me` — current user; unauthenticated requests get `401 {"error":{"code":"unauthenticated",...}}`.
 - `POST /api/v1/auth/logout` — revokes the session and clears the cookie (`204`).
 
