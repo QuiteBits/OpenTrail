@@ -13,7 +13,8 @@ import {
 import { RefreshTracker } from "./recommendations/refresh-tracker.js";
 import { SessionService } from "./auth/sessions.js";
 import type { GithubOAuthClient } from "./auth/github.js";
-import type { Config } from "./config.js";
+import { parseCorsAllowedOrigins, type Config } from "./config.js";
+import { createCorsMiddleware } from "./http/cors.js";
 import type { DatabaseClient } from "./db/client.js";
 import { createErrorHandler, createNotFoundHandler } from "./errors.js";
 import type { Logger } from "./logger.js";
@@ -65,6 +66,10 @@ export function createApp(deps: AppDeps) {
         err: pino.stdSerializers.err,
       },
     }),
+  );
+
+  app.use(
+    createCorsMiddleware(parseCorsAllowedOrigins(deps.config?.CORS_ALLOWED_ORIGINS)),
   );
 
   app.use(express.json({ limit: "1mb" }));

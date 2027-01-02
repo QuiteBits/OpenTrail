@@ -172,6 +172,27 @@ describeDb("github oauth and sessions (integration)", () => {
       .expect(400);
   });
 
+  it("keeps the OAuth state cookie SameSite=Lax even under a strict session policy", async () => {
+    const strictApp = createApp({
+      logger: createLogger("silent"),
+      prisma: prisma!,
+      config: loadConfig({
+        NODE_ENV: "test",
+        SESSION_COOKIE_SAMESITE: "strict",
+      }),
+      githubClient: fakeGithubClient,
+    });
+    const res = await request(strictApp)
+      .get("/api/v1/auth/github")
+      .expect(302);
+    const cookies = res.headers["set-cookie"] as unknown as string[];
+    const stateCookie = cookies.find((header) =>
+      header.startsWith("opentrail_oauth_state="),
+    );
+    expect(stateCookie).toContain("SameSite=Lax");
+    expect(stateCookie).not.toContain("SameSite=Strict");
+  });
+
   it("rejects a callback whose state is not bound to this browser", async () => {
     const application = app();
     const { state } = await startOAuthState(application);

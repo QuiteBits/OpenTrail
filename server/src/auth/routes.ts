@@ -12,6 +12,8 @@ import {
   serializeClearedSessionCookie,
   serializeOAuthStateCookie,
   serializeSessionCookie,
+  type CookieOptions,
+  type CookieSameSite,
 } from "./cookies.js";
 import {
   createGithubOAuthClient,
@@ -28,11 +30,24 @@ export interface AuthRouterDeps {
   githubClient?: GithubOAuthClient;
 }
 
-function isCookieSecure(config: Config | undefined): boolean {
-  if (config?.NODE_ENV === "production") {
-    return true;
-  }
-  return config?.SESSION_COOKIE_SECURE === "true";
+function oauthStateCookieOptions(
+  config: Config | undefined,
+): CookieOptions {
+  return { ...cookieOptions(config), sameSite: "Lax" };
+}
+
+function cookieOptions(config: Config | undefined): CookieOptions {
+  const sameSite: CookieSameSite =
+    config?.SESSION_COOKIE_SAMESITE === "none"
+      ? "None"
+      : config?.SESSION_COOKIE_SAMESITE === "strict"
+        ? "Strict"
+        : "Lax";
+  const secure =
+    config?.NODE_ENV === "production" ||
+    sameSite === "None" ||
+    config?.SESSION_COOKIE_SECURE === "true";
+  return { secure, sameSite };
 }
 
 function notConfigured(
@@ -76,9 +91,7 @@ export function createAuthRouter(deps: AuthRouterDeps) {
       const state = await deps.sessions.createOAuthState();
       res.setHeader(
         "Set-Cookie",
-        serializeOAuthStateCookie(state, {
-          secure: isCookieSecure(deps.config),
-        }),
+        serializeOAuthStateCookie(state, oauthStateCookieOptions(deps.config)),
       );
       res.redirect(302, client.buildAuthorizeUrl(state));
     } catch (error) {
@@ -91,10 +104,10 @@ export function createAuthRouter(deps: AuthRouterDeps) {
       if (!deps.prisma || !deps.sessions) {
         throw notConfigured(deps.logger, "database");
       }
-      const secure = isCookieSecure(deps.config);
+      const cookieOpts = cookieOptions(deps.config);
       res.setHeader(
         "Set-Cookie",
-        serializeClearedOAuthStateCookie({ secure }),
+        serializeClearedOAuthStateCookie(oauthStateCookieOptions(deps.config)),
       );
       const code = typeof req.query.code === "string" ? req.query.code : "";
       const state = typeof req.query.state === "string" ? req.query.state : "";
@@ -169,7 +182,7 @@ export function createAuthRouter(deps: AuthRouterDeps) {
       res.appendHeader(
         "Set-Cookie",
         serializeSessionCookie(session.token, {
-          secure,
+          ...cookieOpts,
           maxAgeSeconds: Math.max(
             0,
             Math.floor(
@@ -219,9 +232,7 @@ export function createAuthRouter(deps: AuthRouterDeps) {
       }
       res.setHeader(
         "Set-Cookie",
-        serializeClearedSessionCookie({
-          secure: isCookieSecure(deps.config),
-        }),
+        serializeClearedSessionCookie(cookieOptions(deps.config)),
       );
       res.status(204).end();
     } catch (error) {

@@ -18,6 +18,8 @@ describe("loadConfig", () => {
       APP_BASE_URL: undefined,
       SESSION_TTL_DAYS: 30,
       SESSION_COOKIE_SECURE: undefined,
+      SESSION_COOKIE_SAMESITE: undefined,
+      CORS_ALLOWED_ORIGINS: undefined,
     });
   });
 
