@@ -126,6 +126,7 @@ describeDb("github oauth and sessions (integration)", () => {
     await request(application)
       .post("/api/v1/auth/logout")
       .set("Cookie", cookie)
+      .send({})
       .expect(204);
 
     await request(application)
@@ -196,7 +197,10 @@ describeDb("github oauth and sessions (integration)", () => {
       .set("Cookie", stateCookie)
       .expect(502);
     expect(res.body.error.code).toBe("github_oauth_failed");
-    expect(JSON.stringify(res.body)).not.toContain("access-token");
+    expect(res.body.error.message).toBe("GitHub sign-in failed");
+    expect(JSON.stringify(res.body)).not.toContain(
+      "GitHub token exchange rejected",
+    );
   });
 
   it("returns a consistent 401 for unauthenticated /users/me", async () => {

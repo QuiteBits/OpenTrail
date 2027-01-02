@@ -7,8 +7,13 @@ import {
   type DatabaseClient,
 } from "./db/client.js";
 import { loadConfig, type Config } from "./config.js";
+import { HttpGithubClient } from "./github/client.js";
+import { GithubIngestionService } from "./ingestion/service.js";
+import { createBoss } from "./jobs/boss.js";
+import { JobService } from "./jobs/service.js";
 import { RefreshTracker } from "./recommendations/refresh-tracker.js";
 import { createLogger, type Logger } from "./logger.js";
+import type { EnqueueRecommendationRefresh } from "./recommendations/routes.js";
 
 export interface RunningServer {
   server: Server;
@@ -21,6 +26,7 @@ export function startServer(
   config: Config,
   logger: Logger,
   prisma?: DatabaseClient,
+  enqueueRecommendationRefresh?: EnqueueRecommendationRefresh,
 ): RunningServer {
   const refreshTracker = new RefreshTracker();
   const app = createApp({
@@ -28,6 +34,9 @@ export function startServer(
     config,
     refreshTracker,
     ...(prisma ? { prisma } : {}),
+    ...(enqueueRecommendationRefresh
+      ? { enqueueRecommendationRefresh }
+      : {}),
   });
   const server = app.listen(config.PORT, config.HOST, (error?: Error) => {
     if (error) {
@@ -85,7 +94,7 @@ function loadEnvFileIfPresent(): void {
   }
 }
 
-function main(): void {
+async function main(): Promise<void> {
   loadEnvFileIfPresent();
 
   let config: Config;
@@ -101,7 +110,36 @@ function main(): void {
   const prisma = config.DATABASE_URL
     ? getPrismaClient(config)
     : undefined;
-  const running = startServer(config, logger, prisma);
+
+  let jobs: JobService | undefined;
+  if (prisma) {
+    const boss = createBoss(config.DIRECT_URL ?? config.DATABASE_URL!);
+    const ingestion = new GithubIngestionService(
+      prisma,
+      new HttpGithubClient({
+        ...(config.GITHUB_TOKEN ? { token: config.GITHUB_TOKEN } : {}),
+      }),
+      logger,
+    );
+    jobs = new JobService({ boss, prisma, ingestion, logger });
+    try {
+      await jobs.start();
+    } catch (error) {
+      logger.error({ err: error }, "job workers failed to start");
+      process.exit(1);
+    }
+  }
+
+  const running = startServer(
+    config,
+    logger,
+    prisma,
+    jobs
+      ? (userId) => {
+          return jobs!.enqueueRecommendationRefresh(userId);
+        }
+      : undefined,
+  );
 
   running.server.once("error", (error) => {
     logger.error({ err: error }, "server failed");
@@ -122,6 +160,7 @@ function main(): void {
     force.unref();
     running
       .close()
+      .then(() => jobs?.stop())
       .then(() => disconnectPrismaClient())
       .then(() => {
         clearTimeout(force);
@@ -140,5 +179,9 @@ function main(): void {
 
 const entryPoint = process.argv[1];
 if (entryPoint && import.meta.url === pathToFileURL(entryPoint).href) {
-  main();
+  main().catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    process.stderr.write(`Failed to start server: ${message}\n`);
+    process.exit(1);
+  });
 }

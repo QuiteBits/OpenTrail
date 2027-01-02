@@ -215,6 +215,48 @@ describeDb("preferences and bookmarks (integration)", () => {
     expect(malformed.body.error.code).toBe("validation_failed");
   });
 
+  it("rejects cross-site and non-JSON logout attempts without clearing the session", async () => {
+    const { cookie } = await createAuthedUser(7n, "csrf-user");
+    const application = createApp({
+      logger: createLogger("silent"),
+      prisma: prisma!,
+      config: loadConfig({
+        NODE_ENV: "test",
+        CORS_ALLOWED_ORIGINS: "https://app.example.com",
+      }),
+    });
+
+    const crossSite = await request(application)
+      .post("/api/v1/auth/logout")
+      .set("Cookie", cookie)
+      .set("Origin", "https://evil.example.com")
+      .send({})
+      .expect(403);
+    expect(crossSite.body.error.code).toBe("csrf_rejected");
+    expect(crossSite.headers["set-cookie"]).toBeUndefined();
+
+    const formPost = await request(application)
+      .post("/api/v1/auth/logout")
+      .set("Cookie", cookie)
+      .set("Origin", "https://app.example.com")
+      .type("form")
+      .send({ ping: "1" })
+      .expect(400);
+    expect(formPost.body.error.code).toBe("validation_failed");
+
+    await request(application)
+      .get("/api/v1/preferences")
+      .set("Cookie", cookie)
+      .expect(200);
+
+    await request(application)
+      .post("/api/v1/auth/logout")
+      .set("Cookie", cookie)
+      .set("Origin", "https://app.example.com")
+      .send({})
+      .expect(204);
+  });
+
   it("isolates preferences and bookmarks between users", async () => {
     const first = await createAuthedUser(5n, "owner-one");
     const second = await createAuthedUser(6n, "owner-two");

@@ -16,12 +16,17 @@ export type RecommendationRefreshProcessor = (
   runId: string,
 ) => Promise<void>;
 
+export type EnqueueRecommendationRefresh = (
+  userId: string,
+) => Promise<{ runId: string; status: string; jobId: string | null }>;
+
 export interface RecommendationsRouterDeps {
   prisma?: DatabaseClient;
   sessions?: SessionService;
   logger: Logger;
   processRefresh?: RecommendationRefreshProcessor;
   refreshTracker?: RefreshTracker;
+  enqueueRefresh?: EnqueueRecommendationRefresh;
 }
 
 function databaseNotConfigured(): AppError {
@@ -64,6 +69,13 @@ export function createRecommendationsRouter(deps: RecommendationsRouterDeps) {
         throw databaseNotConfigured();
       }
       const userId = req.user!.id;
+      if (deps.enqueueRefresh) {
+        const enqueued = await deps.enqueueRefresh(userId);
+        res
+          .status(202)
+          .json({ runId: enqueued.runId, status: enqueued.status });
+        return;
+      }
       const run = await createPendingRecommendationRun(deps.prisma, userId);
       setImmediate(() => {
         const processing = processRefresh(userId, run.id);

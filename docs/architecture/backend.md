@@ -142,8 +142,8 @@ Keep request validation and response DTOs explicit. Bound pagination and never e
 ## 10. Validation items
 
 1. Confirm exact Node.js, Express, Prisma and pg-boss versions are mutually compatible.
-2. Verify pg-boss + Prisma transaction integration, or implement an outbox.
-3. Verify pg-boss polling and connection behaviour with Neon pooling.
+2. ~~Verify pg-boss + Prisma transaction integration, or implement an outbox.~~ **Proven during implementation:** pg-boss v12's `db` hook accepts an `executeSql` adapter over a Prisma transaction client; commit/rollback atomicity is integration-tested, so no outbox is needed for recommendation refresh.
+3. Verify pg-boss polling and connection behaviour with Neon pooling. (Mitigation in place: pg-boss uses the direct connection with `useListenNotify: false` and polling; live Neon verification remains a deployment step.)
 4. Measure memory use and worker concurrency within Render's free instance limits.
 5. Confirm current Render, Neon and Redis-compatible free-tier quotas before deployment.
 6. Confirm OAuth callback, cookie and CORS behaviour on the deployed Vercel domain.
