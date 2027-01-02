@@ -134,6 +134,9 @@ describeDb("github ingestion service (integration)", () => {
 
   it("is idempotent: a second sync updates instead of duplicating", async () => {
     await service.sync({ queries: ["q"] });
+    await prisma!.repository.updateMany({
+      data: { lastSyncedAt: new Date(Date.now() - 48 * 60 * 60 * 1000) },
+    });
     fake.repos = [repoData({ stars: 250 })];
     fake.languages = new Map([["Go", 50]]);
     const summary = await service.sync({ queries: ["q"] });
@@ -173,11 +176,41 @@ describeDb("github ingestion service (integration)", () => {
     expect(failed?.syncError).toContain("boom");
   });
 
+  it("persists a failure stub for a brand-new repository whose enrichment fails", async () => {
+    fake.failLanguagesFor.add("owner/project-one");
+    const summary = await service.sync({ queries: ["q"] });
+    expect(summary.failed).toBe(1);
+    const stored = await prisma!.repository.findUnique({
+      where: { githubId: 777001n },
+    });
+    expect(stored).not.toBeNull();
+    expect(stored?.syncError).toContain("boom");
+    expect(stored?.lastSyncedAt).toBeNull();
+    const staleIds = await service.listStaleRepositoryIds(new Date(), 10);
+    expect(staleIds).toContain(stored!.id);
+  });
+
+  it("skips enrichment for freshly synced repositories so later queries still run", async () => {
+    await service.sync({ queries: ["query-a"] });
+    fake.rateLimitLanguagesFor.add("owner/project-one");
+    const summary = await service.sync({
+      queries: ["query-a", "query-b"],
+    });
+    expect(summary.failed).toBe(0);
+    expect(summary.stoppedReason).toBeUndefined();
+    expect(fake.queriesSeen).toContain("query-b");
+    expect(await prisma!.repository.count()).toBe(1);
+  });
+
   it("stops the sync when the GitHub rate limit is reached mid-run", async () => {
     fake.rateLimitLanguagesFor.add("owner/project-one");
     const summary = await service.sync({ queries: ["q"] });
     expect(summary.stoppedReason).toBe("rate_limited");
-    expect(await prisma!.repository.count()).toBe(0);
+    const stub = await prisma!.repository.findUnique({
+      where: { githubId: 777001n },
+    });
+    expect(stub?.lastSyncedAt).toBeNull();
+    expect(stub?.syncError).toContain("limited");
   });
 
   it("reserves discovery budget for every query instead of starving later ones", async () => {
@@ -188,7 +221,7 @@ describeDb("github ingestion service (integration)", () => {
     expect(fake.queriesSeen).toEqual(["query-a", "query-b", "query-c"]);
     expect(summary.scanned).toBe(3);
     expect(summary.created).toBe(1);
-    expect(summary.updated).toBe(2);
+    expect(summary.updated).toBe(0);
   });
 
   it("never stores private repositories returned by search", async () => {

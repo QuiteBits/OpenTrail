@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { requireAuth } from "../auth/middleware.js";
 import type { SessionService } from "../auth/sessions.js";
@@ -116,11 +117,24 @@ export function createPreferencesRouter(
       if (parsed.data.experienceLevel !== undefined) {
         data.experienceLevel = parsed.data.experienceLevel ?? null;
       }
-      const preferences = await prisma.userPreferences.upsert({
+      const upsertArgs = {
         where: { userId },
         create: { userId, ...data },
         update: data,
-      });
+      };
+      let preferences;
+      try {
+        preferences = await prisma.userPreferences.upsert(upsertArgs);
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === "P2002"
+        ) {
+          preferences = await prisma.userPreferences.upsert(upsertArgs);
+        } else {
+          throw error;
+        }
+      }
       res.status(200).json({
         preferences: {
           userId: preferences.userId,

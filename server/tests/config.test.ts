@@ -62,6 +62,18 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ NODE_ENV: "staging" })).toThrow(/NODE_ENV/);
   });
 
+  it("validates APP_BASE_URL as a complete http(s) URL", () => {
+    expect(loadConfig({ APP_BASE_URL: "https://app.example.com" }).APP_BASE_URL).toBe(
+      "https://app.example.com",
+    );
+    expect(() => loadConfig({ APP_BASE_URL: "https://" })).toThrow(
+      /APP_BASE_URL/,
+    );
+    expect(() => loadConfig({ APP_BASE_URL: "ftp://app.example.com" })).toThrow(
+      /APP_BASE_URL/,
+    );
+  });
+
   it("rejects an out-of-range port", () => {
     expect(() => loadConfig({ PORT: "70000" })).toThrow(/PORT/);
   });

@@ -83,7 +83,7 @@ export function toProjectDto(row: ProjectRow): ProjectDto {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     languages: row.languages
-      .map((entry) => ({ language: entry.language, bytes: entry.bytes }))
+      .map((entry) => ({ language: entry.language, bytes: Number(entry.bytes) }))
       .sort((a, b) => b.bytes - a.bytes || a.language.localeCompare(b.language)),
     topics: row.topics.map((entry) => entry.topic).sort(),
   };
@@ -120,6 +120,7 @@ export async function listProjects(
 ): Promise<ProjectListResult> {
   const where: Prisma.RepositoryWhereInput = {
     archived: false,
+    lastSyncedAt: { not: null },
     ...(query.language
       ? {
           language: {
@@ -188,8 +189,8 @@ export async function getProject(
   prisma: DatabaseClient,
   id: string,
 ): Promise<ProjectDto | null> {
-  const row = await prisma.repository.findUnique({
-    where: { id },
+  const row = await prisma.repository.findFirst({
+    where: { id, lastSyncedAt: { not: null } },
     select: projectSelect,
   });
   return row ? toProjectDto(row) : null;
