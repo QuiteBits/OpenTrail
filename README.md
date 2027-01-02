@@ -118,6 +118,14 @@ Deterministic, explainable scoring (version `1`, in `server/src/recommendations/
 
 `GET /api/v1/recommendations` returns the latest completed run (`{run, stale, recommendations[]}` with rank, score, reasons, and the project DTO); results older than 7 days are flagged `stale: true`. `POST /api/v1/recommendations/refresh` creates a pending run, schedules its processing, and returns `202 {runId, status}`. In this issue processing runs in the same process via an injectable scheduler; the pg-boss issue replaces that scheduler with durable background jobs.
 
+### Background jobs (pg-boss)
+
+When `DATABASE_URL` is configured, startup also runs pg-boss workers in the same process (Render free-tier topology; the service may sleep, and queued jobs then wait until wake-up — there is no always-on guarantee). Queues: `github-ingestion`, `repository-sync` (one repository by internal ID), and `recommendation-refresh` (one user/run). Payloads contain identifiers only and are Zod-validated in handlers; handlers are idempotent (a completed recommendation run is never recomputed into duplicate results, private repositories are skipped on sync).
+
+Transactional enqueue is proven and integration-tested: pg-boss v12 accepts a custom `db` with `executeSql(text, values)`, which `prismaTransactionDb` in `server/src/jobs/boss.ts` adapts from a Prisma transaction client. `POST /api/v1/recommendations/refresh` therefore creates its pending run and enqueues the job inside one Prisma transaction — a rollback leaves neither the run nor the job. Refresh sends use a per-user singleton key, and the handler drains any further pending runs for that user, so repeated refreshes coalesce safely.
+
+Retry policy is bounded (3 retries, exponential backoff from 30s capped at 600s, 15-minute expiry, 7-day completed-job retention). pg-boss connects with `DIRECT_URL` when set (falling back to `DATABASE_URL`) with `useListenNotify: false`, because LISTEN/NOTIFY needs a session-pinned connection that Neon transaction pooling cannot provide; polling is used instead. Graceful shutdown stops HTTP intake, then workers, then the Prisma client. Without `DATABASE_URL`, no workers start and the API still serves `/health`.
+
 ### Database
 
 PostgreSQL is the only durable database (Neon in production). The Prisma schema in [`server/prisma/schema.prisma`](server/prisma/schema.prisma) models users (by stable GitHub numeric ID), user preferences, repositories (by stable GitHub numeric ID) with their languages and topics, bookmarks (unique per user/repository), and recommendation runs/results. No queue tables exist in this schema; pg-boss will own its schema in a later issue.
