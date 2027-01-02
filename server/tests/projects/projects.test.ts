@@ -100,17 +100,34 @@ describeDb("project discovery api (integration)", () => {
 
   it("lists non-archived projects in deterministic star order with a stable envelope", async () => {
     const { alpha, beta } = await seed();
-    const res = await request(app()).get("/api/v1/projects").expect(200);
-    expect(res.body.total).toBe(2);
-    expect(res.body.page).toBe(1);
-    expect(res.body.pageSize).toBe(20);
-    const ids = res.body.items.map(
-      (item: { id: string }) => item.id,
-    ) as string[];
-    expect(ids).not.toContain(expect.anything());
-    expect(new Set(ids)).toEqual(new Set([alpha.id, beta.id]));
-    expect(res.body.items[0].stars).toBe(500);
-    expect(res.body.items[0].syncError).toBeUndefined();
+    const application = app();
+
+    await prisma!.repository.update({
+      where: { id: beta.id },
+      data: { stars: 900 },
+    });
+    const byStars = await request(application)
+      .get("/api/v1/projects")
+      .expect(200);
+    expect(byStars.body.total).toBe(2);
+    expect(byStars.body.page).toBe(1);
+    expect(byStars.body.pageSize).toBe(20);
+    expect(
+      byStars.body.items.map((item: { id: string }) => item.id),
+    ).toEqual([beta.id, alpha.id]);
+    expect(byStars.body.items[0].syncError).toBeUndefined();
+
+    const sameInstant = new Date("2027-01-01T00:00:00Z");
+    await prisma!.repository.updateMany({
+      where: { id: { in: [alpha.id, beta.id] } },
+      data: { stars: 500, updatedAt: sameInstant },
+    });
+    const tied = await request(application)
+      .get("/api/v1/projects")
+      .expect(200);
+    expect(tied.body.items.map((item: { id: string }) => item.id)).toEqual(
+      [alpha.id, beta.id].sort(),
+    );
   });
 
   it("filters by language, topic, search, minStars and good-first-issue", async () => {

@@ -35,7 +35,8 @@ async function main(): Promise<void> {
   try {
     const summary = await service.sync();
     logger.info({ summary }, "ingestion finished");
-    process.exitCode = summary.failed > 0 ? 1 : 0;
+    process.exitCode =
+      summary.failed > 0 || summary.stoppedReason !== undefined ? 1 : 0;
   } finally {
     await disconnectPrismaClient();
   }

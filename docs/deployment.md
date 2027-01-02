@@ -26,7 +26,7 @@ Run this before deploying a revision that adds migrations (for example from a ma
 
 ## 3. Render API service
 
-The repository ships `render.yaml` (blueprint): free web service, build `cd server && npm install && npm run build`, start `cd server && npm start`, health check `GET /health`. Import the blueprint or create the service manually with those commands, then set the `sync: false` variables in the Render dashboard:
+The repository ships `render.yaml` (blueprint): free web service, build `cd server && npm ci --include=dev && npm run db:generate && npm run build` (dev dependencies are required to compile, and the Prisma client is generated explicitly rather than relying on install scripts), start `cd server && npm start`, health check `GET /health`. Import the blueprint or create the service manually with those commands, then set the `sync: false` variables in the Render dashboard:
 
 | Variable | Value |
 |---|---|
@@ -58,6 +58,18 @@ Register the redirect URI exactly as `https://<render-domain>/api/v1/auth/github
 2. If the rolled-back revision is incompatible with migrations applied since, restore the database from a Neon backup/branch point taken before the migration — application rollback alone cannot undo applied migrations.
 3. Re-check `/health` and logs; queued pg-boss jobs from newer code remain in PostgreSQL and will be retried by handlers that understand their payload versions. Treat unknown payloads as a reason to restore the matching code revision first.
 
-## 7. Wake-up verification
+## 7. Initial catalogue ingestion
+
+A fresh database has an empty catalogue: startup registers workers and a daily 06:00 UTC ingestion schedule, but the first run happens at the next scheduled time. Populate the catalogue immediately after the first successful deploy by running the ingestion runner once with the same database configuration as the service (for example from a maintainer machine with `DATABASE_URL`/`DIRECT_URL` set to the Neon endpoints, or via Render's shell if available):
+
+```bash
+cd server
+npm ci --include=dev
+npm run ingest:prod
+```
+
+The command exits nonzero if any repository failed or GitHub rate-limited the run. Verify with `GET /api/v1/projects` that successfully synced repositories are returned before proceeding; an empty result here means ingestion has not completed yet. Thereafter the daily schedule keeps the catalogue fresh, and `npm run ingest:prod` remains the manual repair path.
+
+## 8. Wake-up verification
 
 After deployment: call `GET /health` (cold start may take a minute on the free plan), sign in via GitHub, trigger a recommendation refresh, and confirm the run completes. Then let the service sleep and confirm a queued job completes after the next wake-up rather than immediately.

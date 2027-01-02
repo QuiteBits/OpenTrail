@@ -58,6 +58,32 @@ describe("CORS middleware", () => {
     );
   });
 
+  it("always declares Vary: Origin, even for denied origins", async () => {
+    const res = await request(corsApp())
+      .get("/health")
+      .set("Origin", "https://evil.example.com")
+      .expect(200);
+    expect(res.headers.vary).toContain("Origin");
+    expect(res.headers["access-control-allow-origin"]).toBeUndefined();
+  });
+
+  it("rejects credentialed mutations from disallowed origins with 403 csrf_rejected", async () => {
+    const app = corsApp();
+    const blocked = await request(app)
+      .post("/api/v1/recommendations/refresh")
+      .set("Origin", "https://evil.example.com")
+      .send({})
+      .expect(403);
+    expect(blocked.body.error.code).toBe("csrf_rejected");
+
+    const allowed = await request(app)
+      .post("/api/v1/recommendations/refresh")
+      .set("Origin", "https://app.example.com")
+      .send({})
+      .expect(503);
+    expect(allowed.body.error.code).not.toBe("csrf_rejected");
+  });
+
   it("parses configured origins by trimming and dropping empties", () => {
     expect(parseCorsAllowedOrigins(" https://a.example ,, https://b.example ")).toEqual([
       "https://a.example",

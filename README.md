@@ -53,7 +53,7 @@ cp .env.example .env   # safe placeholder values; edit locally as needed
 npm run dev            # development server with reload (tsx watch)
 ```
 
-Note: `.env.example` contains placeholder `DATABASE_URL`/`DIRECT_URL` values. Copying it verbatim activates database startup against an unreachable placeholder host, so the setup above will not serve `/health` until you either point both variables at a reachable PostgreSQL or remove/comment them out for database-free startup.
+Note: `.env.example` contains placeholder `DATABASE_URL`/`DIRECT_URL` values. Copying it verbatim activates database startup against an unreachable placeholder host, so the setup above will not serve `/health` until you either point both variables at a reachable PostgreSQL (database-enabled development requires a reachable database, because workers connect during startup) or **remove both variables** from `.env` for database-free startup.
 
 Available scripts (run from `server/`):
 

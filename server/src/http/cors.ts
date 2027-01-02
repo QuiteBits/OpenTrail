@@ -1,15 +1,28 @@
 import type { NextFunction, Request, Response } from "express";
+import { getRequestId } from "../errors.js";
+
+const mutatingMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 export function createCorsMiddleware(allowedOrigins: string[]) {
   const allowed = new Set(allowedOrigins);
   return (req: Request, res: Response, next: NextFunction) => {
+    res.vary("Origin");
     const origin = req.headers.origin;
     if (!origin || !allowed.has(origin)) {
+      if (origin && mutatingMethods.has(req.method)) {
+        res.status(403).json({
+          error: {
+            code: "csrf_rejected",
+            message: "Origin not allowed",
+            requestId: getRequestId(req),
+          },
+        });
+        return;
+      }
       next();
       return;
     }
     res.setHeader("Access-Control-Allow-Origin", origin);
-    res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Credentials", "true");
     res.setHeader("Access-Control-Expose-Headers", "x-request-id");
     if (req.method === "OPTIONS") {

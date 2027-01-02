@@ -30,6 +30,12 @@ export interface AuthRouterDeps {
   githubClient?: GithubOAuthClient;
 }
 
+function oauthStateCookieOptions(
+  config: Config | undefined,
+): CookieOptions {
+  return { ...cookieOptions(config), sameSite: "Lax" };
+}
+
 function cookieOptions(config: Config | undefined): CookieOptions {
   const sameSite: CookieSameSite =
     config?.SESSION_COOKIE_SAMESITE === "none"
@@ -85,7 +91,7 @@ export function createAuthRouter(deps: AuthRouterDeps) {
       const state = await deps.sessions.createOAuthState();
       res.setHeader(
         "Set-Cookie",
-        serializeOAuthStateCookie(state, cookieOptions(deps.config)),
+        serializeOAuthStateCookie(state, oauthStateCookieOptions(deps.config)),
       );
       res.redirect(302, client.buildAuthorizeUrl(state));
     } catch (error) {
@@ -101,7 +107,7 @@ export function createAuthRouter(deps: AuthRouterDeps) {
       const cookieOpts = cookieOptions(deps.config);
       res.setHeader(
         "Set-Cookie",
-        serializeClearedOAuthStateCookie(cookieOpts),
+        serializeClearedOAuthStateCookie(oauthStateCookieOptions(deps.config)),
       );
       const code = typeof req.query.code === "string" ? req.query.code : "";
       const state = typeof req.query.state === "string" ? req.query.state : "";
