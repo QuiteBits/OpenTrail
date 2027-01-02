@@ -7,6 +7,7 @@ import { createBookmarksRouter } from "./bookmarks/routes.js";
 import { createPreferencesRouter } from "./preferences/routes.js";
 import {
   createRecommendationsRouter,
+  type EnqueueRecommendationRefresh,
   type RecommendationRefreshProcessor,
 } from "./recommendations/routes.js";
 import { RefreshTracker } from "./recommendations/refresh-tracker.js";
@@ -28,6 +29,7 @@ export interface AppDeps {
   githubClient?: GithubOAuthClient;
   processRecommendationRefresh?: RecommendationRefreshProcessor;
   refreshTracker?: RefreshTracker;
+  enqueueRecommendationRefresh?: EnqueueRecommendationRefresh;
 }
 
 export function createRefreshTracker(): RefreshTracker {
@@ -108,6 +110,9 @@ export function createApp(deps: AppDeps) {
         ? { processRefresh: deps.processRecommendationRefresh }
         : {}),
       refreshTracker: deps.refreshTracker ?? new RefreshTracker(),
+      ...(deps.enqueueRecommendationRefresh
+        ? { enqueueRefresh: deps.enqueueRecommendationRefresh }
+        : {}),
     }),
   );
 
