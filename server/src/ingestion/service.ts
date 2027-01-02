@@ -279,6 +279,25 @@ export class GithubIngestionService {
     return summary;
   }
 
+  async syncSingleRepository(
+    githubId: bigint,
+  ): Promise<"created" | "updated" | "skipped_private"> {
+    const data = await this.client.getRepositoryById(githubId);
+    if (data.isPrivate) {
+      this.logger.warn(
+        { githubId: githubId.toString() },
+        "skipping private repository during sync",
+      );
+      return "skipped_private";
+    }
+    try {
+      return await this.upsertRepository(data);
+    } catch (error) {
+      await this.recordFailure(data, error);
+      throw error;
+    }
+  }
+
   async listStaleRepositoryIds(
     olderThan: Date,
     limit: number,
