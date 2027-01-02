@@ -108,6 +108,16 @@ Authenticated routes (see [Authentication](#authentication)); unauthenticated re
 
 All operations are strongly consistent in PostgreSQL; the unique `(userId, repositoryId)` constraint backstops duplicate handling.
 
+### Recommendations
+
+Deterministic, explainable scoring (version `1`, in `server/src/recommendations/scoring.ts`) over signals ingestion actually collects — no LLM or external service:
+
+- Hard eligibility: archived and fork repositories are excluded; only successfully synced repositories are scored.
+- Ranking factors (weights in `RECOMMENDATION_WEIGHTS`): primary-language match (+30), topic overlap (+10 each, capped +30), experience fit (beginners: good-first-issue label +20, help-wanted +10, accepts issues +5; intermediate: +10/+5), open issues (+5), and star tiers (+5/+10/+15). Every point contribution produces a short human-readable reason.
+- Ties break by stars, then last update, then GitHub ID, so identical inputs always produce identical rankings.
+
+`GET /api/v1/recommendations` returns the latest completed run (`{run, stale, recommendations[]}` with rank, score, reasons, and the project DTO); results older than 7 days are flagged `stale: true`. `POST /api/v1/recommendations/refresh` creates a pending run, schedules its processing, and returns `202 {runId, status}`. In this issue processing runs in the same process via an injectable scheduler; the pg-boss issue replaces that scheduler with durable background jobs.
+
 ### Database
 
 PostgreSQL is the only durable database (Neon in production). The Prisma schema in [`server/prisma/schema.prisma`](server/prisma/schema.prisma) models users (by stable GitHub numeric ID), user preferences, repositories (by stable GitHub numeric ID) with their languages and topics, bookmarks (unique per user/repository), and recommendation runs/results. No queue tables exist in this schema; pg-boss will own its schema in a later issue.
