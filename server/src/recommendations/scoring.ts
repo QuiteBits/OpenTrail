@@ -80,9 +80,7 @@ export function scoreRepositories(
       preferredLanguages.has(repository.language.toLowerCase())
     ) {
       score += RECOMMENDATION_WEIGHTS.languageMatch;
-      reasons.push(
-        `Matches your preferred language (${repository.language})`,
-      );
+      reasons.push(`Matches your preferred language (${repository.language})`);
     }
 
     const matchedTopics = repository.topics
@@ -155,8 +153,7 @@ export function scoreRepositories(
     if (repoB.stars !== repoA.stars) {
       return repoB.stars - repoA.stars;
     }
-    const updatedDelta =
-      repoB.updatedAt.getTime() - repoA.updatedAt.getTime();
+    const updatedDelta = repoB.updatedAt.getTime() - repoA.updatedAt.getTime();
     if (updatedDelta !== 0) {
       return updatedDelta;
     }

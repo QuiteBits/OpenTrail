@@ -152,11 +152,7 @@ export function createBookmarksRouter(
         where: { userId, repositoryId: parsed.data },
       });
       if (count === 0) {
-        throw new AppError(
-          404,
-          "bookmark_not_found",
-          "Bookmark not found",
-        );
+        throw new AppError(404, "bookmark_not_found", "Bookmark not found");
       }
       res.status(204).end();
     } catch (error) {

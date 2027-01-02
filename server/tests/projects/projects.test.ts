@@ -112,9 +112,10 @@ describeDb("project discovery api (integration)", () => {
     expect(byStars.body.total).toBe(2);
     expect(byStars.body.page).toBe(1);
     expect(byStars.body.pageSize).toBe(20);
-    expect(
-      byStars.body.items.map((item: { id: string }) => item.id),
-    ).toEqual([beta.id, alpha.id]);
+    expect(byStars.body.items.map((item: { id: string }) => item.id)).toEqual([
+      beta.id,
+      alpha.id,
+    ]);
     expect(byStars.body.items[0].syncError).toBeUndefined();
 
     const sameInstant = new Date("2027-01-01T00:00:00Z");
@@ -122,9 +123,7 @@ describeDb("project discovery api (integration)", () => {
       where: { id: { in: [alpha.id, beta.id] } },
       data: { stars: 500, updatedAt: sameInstant },
     });
-    const tied = await request(application)
-      .get("/api/v1/projects")
-      .expect(200);
+    const tied = await request(application).get("/api/v1/projects").expect(200);
     expect(tied.body.items.map((item: { id: string }) => item.id)).toEqual(
       [alpha.id, beta.id].sort(),
     );
@@ -137,9 +136,9 @@ describeDb("project discovery api (integration)", () => {
     const byLanguage = await request(application)
       .get("/api/v1/projects?language=typescript")
       .expect(200);
-    expect(byLanguage.body.items.map((i: { fullName: string }) => i.fullName)).toEqual([
-      "owner/alpha",
-    ]);
+    expect(
+      byLanguage.body.items.map((i: { fullName: string }) => i.fullName),
+    ).toEqual(["owner/alpha"]);
 
     const byTopic = await request(application)
       .get("/api/v1/projects?topic=BEGINNER-FRIENDLY")
@@ -165,9 +164,9 @@ describeDb("project discovery api (integration)", () => {
     const byLabel = await request(application)
       .get("/api/v1/projects?goodFirstIssue=true")
       .expect(200);
-    expect(byLabel.body.items.map((i: { fullName: string }) => i.fullName)).toEqual([
-      "owner/alpha",
-    ]);
+    expect(
+      byLabel.body.items.map((i: { fullName: string }) => i.fullName),
+    ).toEqual(["owner/alpha"]);
   });
 
   it("paginates with bounded page sizes", async () => {
@@ -242,9 +241,7 @@ describeDb("project discovery api (integration)", () => {
     await request(application)
       .get(`/api/v1/projects/${neverSynced.id}`)
       .expect(404);
-    const list = await request(application)
-      .get("/api/v1/projects")
-      .expect(200);
+    const list = await request(application).get("/api/v1/projects").expect(200);
     expect(list.body.total).toBe(2);
   });
 

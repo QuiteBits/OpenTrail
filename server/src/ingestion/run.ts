@@ -1,9 +1,6 @@
 import { pathToFileURL } from "node:url";
 import { loadConfig } from "../config.js";
-import {
-  disconnectPrismaClient,
-  getPrismaClient,
-} from "../db/client.js";
+import { disconnectPrismaClient, getPrismaClient } from "../db/client.js";
 import { HttpGithubClient } from "../github/client.js";
 import { createLogger } from "../logger.js";
 import { GithubIngestionService } from "./service.js";

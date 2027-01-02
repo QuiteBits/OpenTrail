@@ -80,23 +80,19 @@ describeDb("github oauth and sessions (integration)", () => {
     });
   }
 
-  async function startOAuthState(
-    application: ReturnType<typeof createApp>,
-  ) {
+  async function startOAuthState(application: ReturnType<typeof createApp>) {
     const res = await request(application)
       .get("/api/v1/auth/github")
       .expect(302);
     const location = res.headers.location as string;
     const state = new URL(location).searchParams.get("state") ?? "";
-    const cookie =
-      (res.headers["set-cookie"]?.[0] ?? "").split(";")[0] ?? "";
+    const cookie = (res.headers["set-cookie"]?.[0] ?? "").split(";")[0] ?? "";
     return { state, cookie };
   }
 
   it("completes login, serves /users/me, and revokes on logout", async () => {
     const application = app();
-    const { state, cookie: stateCookie } =
-      await startOAuthState(application);
+    const { state, cookie: stateCookie } = await startOAuthState(application);
     expect(state).toHaveLength(43);
 
     const callback = await request(application)
@@ -109,8 +105,8 @@ describeDb("github oauth and sessions (integration)", () => {
     });
     expect(callback.body.user.githubId).toBeUndefined();
     const setCookie =
-      (callback.headers["set-cookie"] as string[] | undefined)?.find(
-        (header) => header.startsWith("opentrail_session="),
+      (callback.headers["set-cookie"] as string[] | undefined)?.find((header) =>
+        header.startsWith("opentrail_session="),
       ) ?? "";
     expect(setCookie).toContain("HttpOnly");
     expect(setCookie).toContain("SameSite=Lax");
@@ -144,8 +140,7 @@ describeDb("github oauth and sessions (integration)", () => {
         expect(res.body.error.code).toBe("oauth_state_invalid");
       });
 
-    const { state, cookie: stateCookie } =
-      await startOAuthState(application);
+    const { state, cookie: stateCookie } = await startOAuthState(application);
     await request(application)
       .get(`/api/v1/auth/github/callback?code=good-code&state=${state}`)
       .set("Cookie", stateCookie)
@@ -158,8 +153,7 @@ describeDb("github oauth and sessions (integration)", () => {
 
   it("rejects an expired state", async () => {
     const application = app();
-    const { state, cookie: stateCookie } =
-      await startOAuthState(application);
+    const { state, cookie: stateCookie } = await startOAuthState(application);
     const { createHash } = await import("node:crypto");
     const stateHash = createHash("sha256").update(state).digest("hex");
     await prisma!.oAuthLoginState.updateMany({
@@ -182,9 +176,7 @@ describeDb("github oauth and sessions (integration)", () => {
       }),
       githubClient: fakeGithubClient,
     });
-    const res = await request(strictApp)
-      .get("/api/v1/auth/github")
-      .expect(302);
+    const res = await request(strictApp).get("/api/v1/auth/github").expect(302);
     const cookies = res.headers["set-cookie"] as unknown as string[];
     const stateCookie = cookies.find((header) =>
       header.startsWith("opentrail_oauth_state="),
@@ -211,8 +203,7 @@ describeDb("github oauth and sessions (integration)", () => {
 
   it("maps a failed code exchange to a safe 502 without leaking details", async () => {
     const application = app();
-    const { state, cookie: stateCookie } =
-      await startOAuthState(application);
+    const { state, cookie: stateCookie } = await startOAuthState(application);
     const res = await request(application)
       .get(`/api/v1/auth/github/callback?code=bad-code&state=${state}`)
       .set("Cookie", stateCookie)
@@ -238,11 +229,10 @@ describeDb("github oauth and sessions (integration)", () => {
   it("upserts the same GitHub user on repeat login and keeps one user row", async () => {
     const application = app();
     for (let i = 0; i < 2; i++) {
-      const { state, cookie: stateCookie } =
-      await startOAuthState(application);
+      const { state, cookie: stateCookie } = await startOAuthState(application);
       await request(application)
         .get(`/api/v1/auth/github/callback?code=good-code&state=${state}`)
-      .set("Cookie", stateCookie)
+        .set("Cookie", stateCookie)
         .expect(200);
     }
     expect(await prisma!.user.count({ where: { githubId: 424242n } })).toBe(1);

@@ -1,5 +1,13 @@
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { createApp } from "../../src/app.js";
 import { sessionCookieName } from "../../src/auth/cookies.js";
 import { SessionService } from "../../src/auth/sessions.js";
@@ -75,7 +83,11 @@ describeDb("recommendations (integration)", () => {
   it("generates, persists and returns ranked recommendations with reasons", async () => {
     const { user } = await seedUser();
     const matching = await seedRepository(1n);
-    await seedRepository(2n, { language: "Go", hasGoodFirstIssueLabel: false, topics: { create: [{ topic: "web" }] } });
+    await seedRepository(2n, {
+      language: "Go",
+      hasGoodFirstIssueLabel: false,
+      topics: { create: [{ topic: "web" }] },
+    });
     await seedRepository(3n, { archived: true });
 
     const run = await generateRecommendations(prisma!, user.id);
@@ -90,9 +102,7 @@ describeDb("recommendations (integration)", () => {
     expect(latest.recommendations[0]?.reasons.join(" ")).toContain(
       "preferred language",
     );
-    expect(latest.recommendations[0]?.project.fullName).toBe(
-      "owner/repo-1",
-    );
+    expect(latest.recommendations[0]?.project.fullName).toBe("owner/repo-1");
   });
 
   it("handles users without preferences and an empty catalogue", async () => {

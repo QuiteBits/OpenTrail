@@ -2,10 +2,7 @@ import type { Prisma } from "@prisma/client";
 import type { DatabaseClient } from "../db/client.js";
 
 export type ProjectSort =
-  | "stars_desc"
-  | "stars_asc"
-  | "updated_desc"
-  | "name_asc";
+  "stars_desc" | "stars_asc" | "updated_desc" | "name_asc";
 
 export interface ProjectListQuery {
   page: number;
@@ -83,13 +80,20 @@ export function toProjectDto(row: ProjectRow): ProjectDto {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     languages: row.languages
-      .map((entry) => ({ language: entry.language, bytes: Number(entry.bytes) }))
-      .sort((a, b) => b.bytes - a.bytes || a.language.localeCompare(b.language)),
+      .map((entry) => ({
+        language: entry.language,
+        bytes: Number(entry.bytes),
+      }))
+      .sort(
+        (a, b) => b.bytes - a.bytes || a.language.localeCompare(b.language),
+      ),
     topics: row.topics.map((entry) => entry.topic).sort(),
   };
 }
 
-function orderByFor(sort: ProjectSort): Prisma.RepositoryOrderByWithRelationInput[] {
+function orderByFor(
+  sort: ProjectSort,
+): Prisma.RepositoryOrderByWithRelationInput[] {
   switch (sort) {
     case "stars_asc":
       return [{ stars: "asc" }, { updatedAt: "desc" }, { id: "asc" }];

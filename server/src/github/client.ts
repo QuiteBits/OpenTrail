@@ -37,20 +37,13 @@ export interface GithubClient {
 }
 
 export type GithubApiErrorCode =
-  | "rate_limited"
-  | "http_error"
-  | "invalid_response"
-  | "network_error";
+  "rate_limited" | "http_error" | "invalid_response" | "network_error";
 
 export class GithubApiError extends Error {
   readonly code: GithubApiErrorCode;
   readonly status?: number;
 
-  constructor(
-    code: GithubApiErrorCode,
-    message: string,
-    status?: number,
-  ) {
+  constructor(code: GithubApiErrorCode, message: string, status?: number) {
     super(message);
     this.name = "GithubApiError";
     this.code = code;
@@ -165,10 +158,7 @@ export class HttpGithubClient implements GithubClient {
   }
 
   private retryDelayMs(response: Response, attempt: number): number {
-    return Math.min(
-      this.baseRetryDelayMs * 2 ** attempt,
-      maxRetryDelayMs,
-    );
+    return Math.min(this.baseRetryDelayMs * 2 ** attempt, maxRetryDelayMs);
   }
 
   private async isRateLimited(response: Response): Promise<boolean> {
@@ -246,10 +236,7 @@ export class HttpGithubClient implements GithubClient {
           response.status,
         );
         const requiredDelayMs = this.retryAfterMs(response) ?? 60_000;
-        if (
-          attempt < this.maxRetries &&
-          requiredDelayMs <= maxRetryDelayMs
-        ) {
+        if (attempt < this.maxRetries && requiredDelayMs <= maxRetryDelayMs) {
           await this.sleepFn(requiredDelayMs);
           continue;
         }
@@ -267,7 +254,9 @@ export class HttpGithubClient implements GithubClient {
       }
       throw lastError;
     }
-    throw lastError ?? new GithubApiError("http_error", "GitHub request failed");
+    throw (
+      lastError ?? new GithubApiError("http_error", "GitHub request failed")
+    );
   }
 
   async searchRepositories(
@@ -295,9 +284,7 @@ export class HttpGithubClient implements GithubClient {
     };
   }
 
-  async getRepositoryById(
-    githubId: bigint,
-  ): Promise<GithubRepositoryData> {
+  async getRepositoryById(githubId: bigint): Promise<GithubRepositoryData> {
     const parsed = repositorySchema.safeParse(
       await this.requestJson(
         `https://api.github.com/repositories/${githubId.toString()}`,
@@ -312,9 +299,7 @@ export class HttpGithubClient implements GithubClient {
     return toRepositoryData(parsed.data);
   }
 
-  async getRepositoryLanguages(
-    fullName: string,
-  ): Promise<Map<string, number>> {
+  async getRepositoryLanguages(fullName: string): Promise<Map<string, number>> {
     const parsed = languagesResponseSchema.safeParse(
       await this.requestJson(
         `https://api.github.com/repos/${repoPath(fullName)}/languages`,

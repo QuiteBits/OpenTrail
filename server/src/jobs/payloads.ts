@@ -14,6 +14,4 @@ export const githubIngestionPayloadSchema = z.object({}).strict();
 export type RecommendationRefreshPayload = z.infer<
   typeof recommendationRefreshPayloadSchema
 >;
-export type RepositorySyncPayload = z.infer<
-  typeof repositorySyncPayloadSchema
->;
+export type RepositorySyncPayload = z.infer<typeof repositorySyncPayloadSchema>;

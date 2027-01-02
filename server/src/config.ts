@@ -40,9 +40,7 @@ const envSchema = z.object({
   CORS_ALLOWED_ORIGINS: z.string().min(1).optional(),
 });
 
-export function parseCorsAllowedOrigins(
-  value: string | undefined,
-): string[] {
+export function parseCorsAllowedOrigins(value: string | undefined): string[] {
   if (!value) {
     return [];
   }
@@ -67,7 +65,9 @@ export function loadConfig(
   const result = envSchema.safeParse(source);
   if (!result.success) {
     const details = result.error.issues
-      .map((issue) => `${issue.path.join(".") || "environment"}: ${issue.message}`)
+      .map(
+        (issue) => `${issue.path.join(".") || "environment"}: ${issue.message}`,
+      )
       .join("; ");
     throw new ConfigError(
       `Invalid environment configuration. Fix the following variables and restart: ${details}`,

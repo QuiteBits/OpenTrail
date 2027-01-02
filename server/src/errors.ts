@@ -64,7 +64,11 @@ function getBodyParserError(
   if (err === null || typeof err !== "object") {
     return undefined;
   }
-  const candidate = err as { status?: unknown; statusCode?: unknown; type?: unknown };
+  const candidate = err as {
+    status?: unknown;
+    statusCode?: unknown;
+    type?: unknown;
+  };
   const status =
     typeof candidate.status === "number"
       ? candidate.status
@@ -114,17 +118,17 @@ export function createErrorHandler(logger: Logger) {
     const bodyParserError = getBodyParserError(err);
     if (bodyParserError) {
       logger.warn(
-        { requestId, statusCode: bodyParserError.status, code: bodyParserError.code },
+        {
+          requestId,
+          statusCode: bodyParserError.status,
+          code: bodyParserError.code,
+        },
         "request body rejected",
       );
       res
         .status(bodyParserError.status)
         .json(
-          errorBody(
-            bodyParserError.code,
-            bodyParserError.message,
-            requestId,
-          ),
+          errorBody(bodyParserError.code, bodyParserError.message, requestId),
         );
       return;
     }

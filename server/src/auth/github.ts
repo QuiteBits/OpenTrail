@@ -74,21 +74,21 @@ export class HttpGithubOAuthClient implements GithubOAuthClient {
     let response: Response;
     try {
       response = await this.fetchFn(
-      "https://github.com/login/oauth/access_token",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
+        "https://github.com/login/oauth/access_token",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            client_id: this.clientId,
+            client_secret: this.clientSecret,
+            code,
+            ...(this.redirectUri ? { redirect_uri: this.redirectUri } : {}),
+          }),
+          signal: AbortSignal.timeout(this.timeoutMs),
         },
-        body: JSON.stringify({
-          client_id: this.clientId,
-          client_secret: this.clientSecret,
-          code,
-          ...(this.redirectUri ? { redirect_uri: this.redirectUri } : {}),
-        }),
-        signal: AbortSignal.timeout(this.timeoutMs),
-      },
       );
     } catch {
       throw new GithubOAuthError("GitHub token exchange request failed");

@@ -2,9 +2,7 @@ import type { PgBoss } from "pg-boss";
 import type { DatabaseClient } from "../db/client.js";
 import { GithubIngestionService } from "../ingestion/service.js";
 import type { Logger } from "../logger.js";
-import {
-  processRecommendationRun,
-} from "../recommendations/service.js";
+import { processRecommendationRun } from "../recommendations/service.js";
 import {
   jobQueueNames,
   prismaTransactionDb,
@@ -127,7 +125,7 @@ export class JobService {
     userId: string,
     runId: string,
   ): Promise<void> {
-    for (let attempt = 0; attempt < 5; attempt++) {
+    for (let attempt = 0; attempt < 20; attempt++) {
       const run = await this.prisma.recommendationRun.findFirst({
         where: { id: runId, userId },
       });

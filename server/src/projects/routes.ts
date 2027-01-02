@@ -83,9 +83,7 @@ export function createProjectsRouter(prisma: DatabaseClient | undefined) {
         ...(query.language ? { language: query.language } : {}),
         ...(query.topic ? { topic: query.topic } : {}),
         ...(query.search ? { search: query.search } : {}),
-        ...(query.minStars !== undefined
-          ? { minStars: query.minStars }
-          : {}),
+        ...(query.minStars !== undefined ? { minStars: query.minStars } : {}),
         ...(query.goodFirstIssue !== undefined
           ? { goodFirstIssue: query.goodFirstIssue }
           : {}),

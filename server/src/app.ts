@@ -69,7 +69,9 @@ export function createApp(deps: AppDeps) {
   );
 
   app.use(
-    createCorsMiddleware(parseCorsAllowedOrigins(deps.config?.CORS_ALLOWED_ORIGINS)),
+    createCorsMiddleware(
+      parseCorsAllowedOrigins(deps.config?.CORS_ALLOWED_ORIGINS),
+    ),
   );
 
   app.use(express.json({ limit: "1mb" }));
@@ -79,10 +81,7 @@ export function createApp(deps: AppDeps) {
   });
 
   const sessions = deps.prisma
-    ? new SessionService(
-        deps.prisma,
-        deps.config?.SESSION_TTL_DAYS ?? 30,
-      )
+    ? new SessionService(deps.prisma, deps.config?.SESSION_TTL_DAYS ?? 30)
     : undefined;
 
   app.use(
@@ -101,10 +100,7 @@ export function createApp(deps: AppDeps) {
     "/api/v1/preferences",
     createPreferencesRouter(deps.prisma, sessions),
   );
-  app.use(
-    "/api/v1/bookmarks",
-    createBookmarksRouter(deps.prisma, sessions),
-  );
+  app.use("/api/v1/bookmarks", createBookmarksRouter(deps.prisma, sessions));
   app.use(
     "/api/v1/recommendations",
     createRecommendationsRouter({

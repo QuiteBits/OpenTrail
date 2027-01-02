@@ -30,9 +30,7 @@ export interface AuthRouterDeps {
   githubClient?: GithubOAuthClient;
 }
 
-function oauthStateCookieOptions(
-  config: Config | undefined,
-): CookieOptions {
+function oauthStateCookieOptions(config: Config | undefined): CookieOptions {
   return { ...cookieOptions(config), sameSite: "Lax" };
 }
 
@@ -50,10 +48,7 @@ function cookieOptions(config: Config | undefined): CookieOptions {
   return { secure, sameSite };
 }
 
-function notConfigured(
-  logger: Logger,
-  missing: string,
-): AppError {
+function notConfigured(logger: Logger, missing: string): AppError {
   logger.error({ missing }, "authentication is not configured");
   return new AppError(
     503,
@@ -185,9 +180,7 @@ export function createAuthRouter(deps: AuthRouterDeps) {
           ...cookieOpts,
           maxAgeSeconds: Math.max(
             0,
-            Math.floor(
-              (session.expiresAt.getTime() - Date.now()) / 1000,
-            ),
+            Math.floor((session.expiresAt.getTime() - Date.now()) / 1000),
           ),
         }),
       );

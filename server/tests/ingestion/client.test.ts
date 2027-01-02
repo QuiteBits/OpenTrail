@@ -1,8 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  GithubApiError,
-  HttpGithubClient,
-} from "../../src/github/client.js";
+import { GithubApiError, HttpGithubClient } from "../../src/github/client.js";
 
 function jsonResponse(
   body: unknown,
@@ -144,10 +141,13 @@ describe("HttpGithubClient", () => {
 
   it("classifies header-less secondary rate limits and plain 403s", async () => {
     const secondary = sequenceFetch([
-      jsonResponse({
-        message:
-          "You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
-      }, { status: 403 }),
+      jsonResponse(
+        {
+          message:
+            "You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
+        },
+        { status: 403 },
+      ),
     ]);
     const secondaryClient = new HttpGithubClient({
       fetchFn: secondary.fetchFn as unknown as typeof fetch,
@@ -158,7 +158,10 @@ describe("HttpGithubClient", () => {
     ).rejects.toMatchObject({ code: "rate_limited" });
 
     const permission = sequenceFetch([
-      jsonResponse({ message: "Resource not accessible by integration" }, { status: 403 }),
+      jsonResponse(
+        { message: "Resource not accessible by integration" },
+        { status: 403 },
+      ),
     ]);
     const permissionClient = new HttpGithubClient({
       fetchFn: permission.fetchFn as unknown as typeof fetch,

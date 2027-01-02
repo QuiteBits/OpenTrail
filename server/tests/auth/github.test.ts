@@ -53,8 +53,7 @@ describe("HttpGithubOAuthClient", () => {
     const client = new HttpGithubOAuthClient({
       clientId: "client-123",
       clientSecret: "secret-xyz",
-      fetchFn: async () =>
-        jsonResponse({ error: "bad_verification_code" }),
+      fetchFn: async () => jsonResponse({ error: "bad_verification_code" }),
     });
     await expect(client.exchangeCode("stale-code")).rejects.toBeInstanceOf(
       GithubOAuthError,

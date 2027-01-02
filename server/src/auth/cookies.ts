@@ -62,12 +62,16 @@ export function serializeSessionCookie(
   token: string,
   options: CookieOptions & { maxAgeSeconds: number },
 ): string {
-  return buildCookie(sessionCookieName, token, "/", options.maxAgeSeconds, options);
+  return buildCookie(
+    sessionCookieName,
+    token,
+    "/",
+    options.maxAgeSeconds,
+    options,
+  );
 }
 
-export function serializeClearedSessionCookie(
-  options: CookieOptions,
-): string {
+export function serializeClearedSessionCookie(options: CookieOptions): string {
   return buildCookie(sessionCookieName, "", "/", 0, options);
 }
 

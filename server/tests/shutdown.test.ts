@@ -13,7 +13,11 @@ describe("startServer", () => {
   });
 
   it("serves health on an ephemeral port and closes gracefully", async () => {
-    const config = loadConfig({ HOST: "127.0.0.1", PORT: "0", NODE_ENV: "test" });
+    const config = loadConfig({
+      HOST: "127.0.0.1",
+      PORT: "0",
+      NODE_ENV: "test",
+    });
     running = startServer(config, createLogger("silent"));
 
     await new Promise<void>((resolve) => {
@@ -41,7 +45,11 @@ describe("startServer", () => {
   });
 
   it("logs a listen failure instead of a false success message", async () => {
-    const config = loadConfig({ HOST: "127.0.0.1", PORT: "0", NODE_ENV: "test" });
+    const config = loadConfig({
+      HOST: "127.0.0.1",
+      PORT: "0",
+      NODE_ENV: "test",
+    });
     running = startServer(config, createLogger("silent"));
     await new Promise<void>((resolve) => {
       if (running?.server.listening) {

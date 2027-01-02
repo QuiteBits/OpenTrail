@@ -177,7 +177,10 @@ export class GithubIngestionService {
 
   async sync(options: IngestionOptions = {}): Promise<IngestionSummary> {
     const queries = options.queries ?? defaultDiscoveryQueries;
-    const perPage = Math.min(Math.max(options.perPage ?? defaultPerPage, 1), 100);
+    const perPage = Math.min(
+      Math.max(options.perPage ?? defaultPerPage, 1),
+      100,
+    );
     const maxPagesPerQuery = Math.max(
       options.maxPagesPerQuery ?? defaultMaxPagesPerQuery,
       1,
@@ -234,6 +237,13 @@ export class GithubIngestionService {
               { githubId: item.githubId.toString() },
               "skipping private repository returned by GitHub search",
             );
+            await this.prisma.repository.updateMany({
+              where: { githubId: item.githubId },
+              data: {
+                archived: true,
+                syncError: "Repository is private or unavailable",
+              },
+            });
             continue;
           }
           if (
@@ -262,9 +272,7 @@ export class GithubIngestionService {
               summary.failed++;
               await this.recordFailure(item, error);
               summary.stoppedReason = "rate_limited";
-              this.logger.warn(
-                "ingestion stopped: GitHub rate limit reached",
-              );
+              this.logger.warn("ingestion stopped: GitHub rate limit reached");
               return summary;
             }
             summary.failed++;

@@ -77,11 +77,8 @@ describeDb("preferences and bookmarks (integration)", () => {
       () => request(application).patch("/api/v1/preferences").send({}),
       () => request(application).get("/api/v1/bookmarks"),
       () =>
-        request(application)
-          .post("/api/v1/bookmarks")
-          .send({ repositoryId }),
-      () =>
-        request(application).delete(`/api/v1/bookmarks/${repositoryId}`),
+        request(application).post("/api/v1/bookmarks").send({ repositoryId }),
+      () => request(application).delete(`/api/v1/bookmarks/${repositoryId}`),
     ]) {
       const res = await attempt().expect(401);
       expect(res.body.error.code).toBe("unauthenticated");
@@ -175,9 +172,7 @@ describeDb("preferences and bookmarks (integration)", () => {
       .set("Cookie", cookie)
       .expect(200);
     expect(list.body.total).toBe(1);
-    expect(list.body.items[0].project.fullName).toBe(
-      "owner/bookmarkable",
-    );
+    expect(list.body.items[0].project.fullName).toBe("owner/bookmarkable");
 
     await request(application)
       .delete(`/api/v1/bookmarks/${repository.id}`)
@@ -285,6 +280,7 @@ describeDb("preferences and bookmarks (integration)", () => {
       .set("Cookie", second.cookie)
       .expect(200);
     expect(secondList.body.total).toBe(0);
+    expect(secondList.body.items).toEqual([]);
 
     await request(application)
       .delete(`/api/v1/bookmarks/${repository.id}`)

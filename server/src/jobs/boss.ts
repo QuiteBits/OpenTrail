@@ -7,8 +7,7 @@ export const jobQueueNames = {
   recommendationRefresh: "recommendation-refresh",
 } as const;
 
-export type JobQueueName =
-  (typeof jobQueueNames)[keyof typeof jobQueueNames];
+export type JobQueueName = (typeof jobQueueNames)[keyof typeof jobQueueNames];
 
 export interface QueuePolicyOptions {
   retryLimit: number;
@@ -40,9 +39,7 @@ export function createBoss(connectionString: string): PgBoss {
 
 type TransactionClient = Pick<DatabaseClient, "$queryRawUnsafe">;
 
-export function prismaTransactionDb(
-  tx: TransactionClient,
-): PgBossDb {
+export function prismaTransactionDb(tx: TransactionClient): PgBossDb {
   return {
     executeSql: async (text: string, values: unknown[] = []) => ({
       rows: await tx.$queryRawUnsafe(text, ...(values as never[])),
