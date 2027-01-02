@@ -36,16 +36,23 @@ function normalizeValues(
 }
 
 const stringListSchema = z
-  .array(z.string().trim().max(50).refine((value) => !value.includes("\0"), "must not contain NUL characters"))
+  .array(
+    z
+      .string()
+      .trim()
+      .max(50)
+      .refine(
+        (value) => !value.includes("\0"),
+        "must not contain NUL characters",
+      ),
+  )
   .max(20);
 
 const patchPreferencesSchema = z
   .object({
     languages: stringListSchema.optional(),
     topics: stringListSchema.optional(),
-    experienceLevel: z
-      .enum(["BEGINNER", "INTERMEDIATE", "ADVANCED"])
-      .nullish(),
+    experienceLevel: z.enum(["BEGINNER", "INTERMEDIATE", "ADVANCED"]).nullish(),
   })
   .strict();
 

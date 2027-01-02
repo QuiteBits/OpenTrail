@@ -105,11 +105,7 @@ describeDb("github ingestion service (integration)", () => {
       `TRUNCATE "Session", "OAuthLoginState", "RecommendationResult", "RecommendationRun", "Bookmark", "RepositoryTopic", "RepositoryLanguage", "UserPreferences", "Repository", "User" CASCADE`,
     );
     fake = new FakeGithubClient();
-    service = new GithubIngestionService(
-      prisma,
-      fake,
-      createLogger("silent"),
-    );
+    service = new GithubIngestionService(prisma, fake, createLogger("silent"));
   });
 
   it("creates repositories with normalized topics, languages and label signals", async () => {

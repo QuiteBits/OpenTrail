@@ -27,13 +27,9 @@ export function requireAuth(sessions: SessionService | undefined) {
         return;
       }
       const token = getSessionToken(req.headers.cookie);
-      const session = token
-        ? await sessions.findSessionByToken(token)
-        : null;
+      const session = token ? await sessions.findSessionByToken(token) : null;
       if (!session) {
-        next(
-          new AppError(401, "unauthenticated", "Authentication required"),
-        );
+        next(new AppError(401, "unauthenticated", "Authentication required"));
         return;
       }
       req.user = session.user;

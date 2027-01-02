@@ -9,7 +9,8 @@ function corsApp() {
     logger: createLogger("silent"),
     config: loadConfig({
       NODE_ENV: "test",
-      CORS_ALLOWED_ORIGINS: "https://app.example.com, https://admin.example.com",
+      CORS_ALLOWED_ORIGINS:
+        "https://app.example.com, https://admin.example.com",
     }),
   });
 }
@@ -85,10 +86,9 @@ describe("CORS middleware", () => {
   });
 
   it("parses configured origins by trimming and dropping empties", () => {
-    expect(parseCorsAllowedOrigins(" https://a.example ,, https://b.example ")).toEqual([
-      "https://a.example",
-      "https://b.example",
-    ]);
+    expect(
+      parseCorsAllowedOrigins(" https://a.example ,, https://b.example "),
+    ).toEqual(["https://a.example", "https://b.example"]);
     expect(parseCorsAllowedOrigins(undefined)).toEqual([]);
   });
 });

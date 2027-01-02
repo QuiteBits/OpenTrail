@@ -1,4 +1,12 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import {
   createPrismaClient,
   type DatabaseClient,
@@ -15,7 +23,9 @@ import { createBoss, prismaTransactionDb } from "../../src/jobs/boss.js";
 import { JobService } from "../../src/jobs/service.js";
 import { createLogger } from "../../src/logger.js";
 
-function repoData(overrides: Partial<GithubRepositoryData> = {}): GithubRepositoryData {
+function repoData(
+  overrides: Partial<GithubRepositoryData> = {},
+): GithubRepositoryData {
   return {
     githubId: 424200n,
     isPrivate: false,
@@ -318,9 +328,8 @@ describeDb("pg-boss jobs (integration)", () => {
   });
 
   it("duplicate recommendation processing does not duplicate results", async () => {
-    const { processRecommendationRun } = await import(
-      "../../src/recommendations/service.js"
-    );
+    const { processRecommendationRun } =
+      await import("../../src/recommendations/service.js");
     const user = await prisma!.user.create({
       data: { githubId: 31339n, login: "dup-user" },
     });

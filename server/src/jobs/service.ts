@@ -2,9 +2,7 @@ import type { PgBoss } from "pg-boss";
 import type { DatabaseClient } from "../db/client.js";
 import { GithubIngestionService } from "../ingestion/service.js";
 import type { Logger } from "../logger.js";
-import {
-  processRecommendationRun,
-} from "../recommendations/service.js";
+import { processRecommendationRun } from "../recommendations/service.js";
 import {
   jobQueueNames,
   prismaTransactionDb,

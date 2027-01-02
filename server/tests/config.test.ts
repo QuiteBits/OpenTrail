@@ -65,9 +65,9 @@ describe("loadConfig", () => {
   });
 
   it("validates APP_BASE_URL as a complete http(s) URL", () => {
-    expect(loadConfig({ APP_BASE_URL: "https://app.example.com" }).APP_BASE_URL).toBe(
-      "https://app.example.com",
-    );
+    expect(
+      loadConfig({ APP_BASE_URL: "https://app.example.com" }).APP_BASE_URL,
+    ).toBe("https://app.example.com");
     expect(() => loadConfig({ APP_BASE_URL: "https://" })).toThrow(
       /APP_BASE_URL/,
     );

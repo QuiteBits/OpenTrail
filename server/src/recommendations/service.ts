@@ -1,6 +1,10 @@
 import type { RecommendationRun } from "@prisma/client";
 import type { DatabaseClient } from "../db/client.js";
-import { projectSelect, toProjectDto, type ProjectDto } from "../projects/service.js";
+import {
+  projectSelect,
+  toProjectDto,
+  type ProjectDto,
+} from "../projects/service.js";
 import {
   scoreRepositories,
   RECOMMENDATION_SCORING_VERSION,

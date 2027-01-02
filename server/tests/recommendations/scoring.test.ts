@@ -6,9 +6,7 @@ import {
 } from "../../src/recommendations/scoring.js";
 
 let nextId = 0;
-function repo(
-  overrides: Partial<ScorableRepository> = {},
-): ScorableRepository {
+function repo(overrides: Partial<ScorableRepository> = {}): ScorableRepository {
   nextId++;
   return {
     id: `repo-${nextId}`,
@@ -40,11 +38,16 @@ describe("scoreRepositories", () => {
     );
     expect(scored[0]?.repositoryId).toBe(matching.id);
     expect(scored[0]?.reasons.join(" ")).toContain("preferred language");
-    expect(scored[0]?.reasons.join(" ")).toContain("Matches your interests: cli");
+    expect(scored[0]?.reasons.join(" ")).toContain(
+      "Matches your interests: cli",
+    );
   });
 
   it("applies beginner experience factors and reasons", () => {
-    const friendly = repo({ hasGoodFirstIssueLabel: true, hasHelpWantedLabel: true });
+    const friendly = repo({
+      hasGoodFirstIssueLabel: true,
+      hasHelpWantedLabel: true,
+    });
     const plain = repo();
     const scored = scoreRepositories(
       [plain, friendly],
@@ -107,7 +110,11 @@ describe("scoreRepositories", () => {
   it("caps topic contributions at the configured cap", () => {
     const scored = scoreRepositories(
       [repo({ topics: ["a", "b", "c", "d", "e"] })],
-      { languages: [], topics: ["a", "b", "c", "d", "e"], experienceLevel: null },
+      {
+        languages: [],
+        topics: ["a", "b", "c", "d", "e"],
+        experienceLevel: null,
+      },
       { now, limit: 20 },
     );
     expect(scored[0]?.score).toBe(30);

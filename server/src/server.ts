@@ -34,9 +34,7 @@ export function startServer(
     config,
     refreshTracker,
     ...(prisma ? { prisma } : {}),
-    ...(enqueueRecommendationRefresh
-      ? { enqueueRecommendationRefresh }
-      : {}),
+    ...(enqueueRecommendationRefresh ? { enqueueRecommendationRefresh } : {}),
   });
   const server = app.listen(config.PORT, config.HOST, (error?: Error) => {
     if (error) {
@@ -107,9 +105,7 @@ async function main(): Promise<void> {
   }
 
   const logger = createLogger(config.LOG_LEVEL);
-  const prisma = config.DATABASE_URL
-    ? getPrismaClient(config)
-    : undefined;
+  const prisma = config.DATABASE_URL ? getPrismaClient(config) : undefined;
 
   let jobs: JobService | undefined;
   if (prisma) {

@@ -23,7 +23,10 @@ async function createUser(githubId: bigint, login = "octocat") {
   });
 }
 
-async function createRepository(githubId: bigint, fullName = "QuiteBits/OpenTrail") {
+async function createRepository(
+  githubId: bigint,
+  fullName = "QuiteBits/OpenTrail",
+) {
   return db().repository.create({
     data: {
       githubId,
@@ -73,7 +76,11 @@ describeDb("prisma schema against PostgreSQL", () => {
 
     const repository = await createRepository(987654321n);
     await db().repositoryLanguage.create({
-      data: { repositoryId: repository.id, language: "TypeScript", bytes: 1000 },
+      data: {
+        repositoryId: repository.id,
+        language: "TypeScript",
+        bytes: 1000,
+      },
     });
     await db().repositoryTopic.create({
       data: { repositoryId: repository.id, topic: "beginner-friendly" },
